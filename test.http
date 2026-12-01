@@ -1,0 +1,7 @@
+POST http://localhost:8080/boards
+
+Content-Type: application/json
+{
+  "title": "첫 번째 게시글",
+  "content": "Spring Boot 공부 중입니다."
+}
