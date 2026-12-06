@@ -35,3 +35,23 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### OS ###
+.DS_Store
+Thumbs.db
+
+### Env / Secrets ###
+.env
+.env.*
+!.env.example
+
+### Logs ###
+*.log
+logs/
+
+### Archives ###
+*.zip
+
+### k6 / experiment outputs ###
+k6/results/
+*.k6.json
