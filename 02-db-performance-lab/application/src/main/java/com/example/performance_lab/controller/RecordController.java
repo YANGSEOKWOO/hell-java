@@ -2,6 +2,9 @@ package com.example.performance_lab.controller;
 
 import com.example.performance_lab.domain.Record;
 import com.example.performance_lab.dto.RecordCreateRequest;
+import com.example.performance_lab.dto.RecordPageResponse;
+import com.example.performance_lab.dto.SearchScope;
+import com.example.performance_lab.dto.SortOrder;
 import com.example.performance_lab.dto.RecordResponse;
 import com.example.performance_lab.service.RecordService;
 import com.github.f4b6a3.tsid.Tsid;
@@ -23,6 +26,15 @@ public class RecordController {
         RecordResponse response = RecordResponse.from(record);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping
+    public RecordPageResponse list(@RequestParam(required = false) String category,
+                                   @RequestParam(required = false) String q,
+                                   @RequestParam(required = false) SearchScope scope,
+                                   @RequestParam(defaultValue = "LATEST") SortOrder sort,
+                                   @RequestParam(required = false) String cursor) {
+        return recordService.listRecords(category, scope, q, sort, cursor);
     }
 
     @GetMapping("/{id}")
