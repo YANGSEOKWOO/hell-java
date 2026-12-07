@@ -74,11 +74,17 @@ ID는 TSID를 써요. DB에는 `BIGINT`, API에는 13자 문자열로 나가요.
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | `POST` | `/records` | 레코드 생성 |
+| `GET` | `/records` | 기록장 목록 (분류·검색어·정렬·더 보기) |
 | `GET` | `/records/{id}` | PK 단건 조회 |
 | `GET` | `/records/ping` | DB 없이 `pong` (기준선) |
 | `GET` | `/actuator/prometheus` | 메트릭 수집 |
 
 요청·응답 형식과 오류 동작은 [`docs/api-spec.md`](docs/api-spec.md)를 보세요.
+
+
+## 기록장 목록 API
+
+`GET /records` 설명, 사용자 가정, 인덱스 선택 이유, EXPLAIN 결과는 [`application/README.md`](application/README.md)에 있습니다.
 
 ## 부하 실험
 
