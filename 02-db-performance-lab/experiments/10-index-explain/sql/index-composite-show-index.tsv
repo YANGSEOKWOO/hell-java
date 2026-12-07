@@ -1,0 +1,3 @@
+records	0	PRIMARY	1	id	A	963092	NULL	NULL		BTREE			YES	NULL
+records	1	idx_exp10_category_title	1	category	A	49	NULL	NULL		BTREE			YES	NULL
+records	1	idx_exp10_category_title	2	title	A	963092	NULL	NULL		BTREE			YES	NULL

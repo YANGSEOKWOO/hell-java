@@ -1,0 +1,18 @@
+{
+  "count": 1001,
+  "table_rows_estimate": 963,
+  "data_length": 1589248,
+  "index_length": 49152,
+  "data_free": 4194304,
+  "tablespace_file_size": 9437184,
+  "index_sizes_bytes": {
+    "PRIMARY": 1589248,
+    "idx_records_category": 49152
+  },
+  "load": {
+    "loaded": 1000,
+    "seconds": 0.1,
+    "total": 1000
+  },
+  "exp04_rows": 1000
+}

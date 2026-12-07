@@ -1,0 +1,14 @@
+-- SELECT * FROM records WHERE category = 'common'
+
+## EXPLAIN
+1	SIMPLE	records	NULL	ALL	idx_exp10_category_title	NULL	NULL	NULL	963092	50.00	Using where
+
+## EXPLAIN FORMAT=JSON
+{\n  "query_block": {\n    "select_id": 1,\n    "cost_info": {\n      "query_cost": "128031.09"\n    },\n    "table": {\n      "table_name": "records",\n      "access_type": "ALL",\n      "possible_keys": [\n        "idx_exp10_category_title"\n      ],\n      "rows_examined_per_scan": 963092,\n      "rows_produced_per_join": 481546,\n      "filtered": "50.00",\n      "cost_info": {\n        "read_cost": "79876.49",\n        "eval_cost": "48154.60",\n        "prefix_cost": "128031.09",\n        "data_read_per_join": "290M"\n      },\n      "used_columns": [\n        "id",\n        "title",\n        "content",\n        "category",\n        "created_at"\n      ],\n      "attached_condition": "(`performance_lab`.`records`.`category` = 'common')"\n    }\n  }\n}
+
+## EXPLAIN ANALYZE (전체)
+-> Filter: (records.category = 'common')  (cost=128031 rows=481546) (actual time=0.0136..647 rows=500000 loops=1)\n    -> Table scan on records  (cost=128031 rows=963092) (actual time=0.00971..598 rows=1e+6 loops=1)\n
+
+## EXPLAIN ANALYZE (LIMIT 100)
+-> Limit: 100 row(s)  (cost=130280 rows=100) (actual time=0.0128..0.211 rows=100 loops=1)\n    -> Index lookup on records using idx_exp10_category_title (category='common')  (cost=130280 rows=481546) (actual time=0.0123..0.207 rows=100 loops=1)\n
+

@@ -1,0 +1,9 @@
+{
+  "label": "2g",
+  "update_rc": 0,
+  "update_stderr": "",
+  "state": "running",
+  "oom_killed": false,
+  "restart_count": 0,
+  "memory": 2147483648
+}

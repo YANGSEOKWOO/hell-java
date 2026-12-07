@@ -1,0 +1,14 @@
+-- SELECT id, category, title FROM records WHERE category = 'common'
+
+## EXPLAIN
+1	SIMPLE	records	NULL	ALL	NULL	NULL	NULL	NULL	963092	10.00	Using where
+
+## EXPLAIN FORMAT=JSON
+{\n  "query_block": {\n    "select_id": 1,\n    "cost_info": {\n      "query_cost": "127703.59"\n    },\n    "table": {\n      "table_name": "records",\n      "access_type": "ALL",\n      "rows_examined_per_scan": 963092,\n      "rows_produced_per_join": 96309,\n      "filtered": "10.00",\n      "cost_info": {\n        "read_cost": "118072.67",\n        "eval_cost": "9630.92",\n        "prefix_cost": "127703.59",\n        "data_read_per_join": "58M"\n      },\n      "used_columns": [\n        "id",\n        "title",\n        "category"\n      ],\n      "attached_condition": "(`performance_lab`.`records`.`category` = 'common')"\n    }\n  }\n}
+
+## EXPLAIN ANALYZE (전체)
+-> Filter: (records.category = 'common')  (cost=127704 rows=96309) (actual time=0.0419..648 rows=500000 loops=1)\n    -> Table scan on records  (cost=127704 rows=963092) (actual time=0.0361..604 rows=1e+6 loops=1)\n
+
+## EXPLAIN ANALYZE (LIMIT 100)
+-> Limit: 100 row(s)  (cost=127704 rows=100) (actual time=0.0372..0.0575 rows=100 loops=1)\n    -> Filter: (records.category = 'common')  (cost=127704 rows=96309) (actual time=0.0366..0.0538 rows=100 loops=1)\n        -> Table scan on records  (cost=127704 rows=963092) (actual time=0.035..0.0429 rows=201 loops=1)\n
+

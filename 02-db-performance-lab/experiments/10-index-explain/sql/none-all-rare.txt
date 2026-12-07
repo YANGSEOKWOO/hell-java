@@ -1,0 +1,14 @@
+-- SELECT * FROM records WHERE category = 'rare'
+
+## EXPLAIN
+1	SIMPLE	records	NULL	ALL	NULL	NULL	NULL	NULL	963092	10.00	Using where
+
+## EXPLAIN FORMAT=JSON
+{\n  "query_block": {\n    "select_id": 1,\n    "cost_info": {\n      "query_cost": "128353.32"\n    },\n    "table": {\n      "table_name": "records",\n      "access_type": "ALL",\n      "rows_examined_per_scan": 963092,\n      "rows_produced_per_join": 96309,\n      "filtered": "10.00",\n      "cost_info": {\n        "read_cost": "118722.40",\n        "eval_cost": "9630.92",\n        "prefix_cost": "128353.32",\n        "data_read_per_join": "58M"\n      },\n      "used_columns": [\n        "id",\n        "title",\n        "content",\n        "category",\n        "created_at"\n      ],\n      "attached_condition": "(`performance_lab`.`records`.`category` = 'rare')"\n    }\n  }\n}
+
+## EXPLAIN ANALYZE (전체)
+-> Filter: (records.category = 'rare')  (cost=128353 rows=96309) (actual time=0.0153..753 rows=100 loops=1)\n    -> Table scan on records  (cost=128353 rows=963092) (actual time=0.0118..722 rows=1e+6 loops=1)\n
+
+## EXPLAIN ANALYZE (LIMIT 100)
+-> Limit: 100 row(s)  (cost=127866 rows=100) (actual time=0.0116..853 rows=100 loops=1)\n    -> Filter: (records.category = 'rare')  (cost=127866 rows=96309) (actual time=0.011..853 rows=100 loops=1)\n        -> Table scan on records  (cost=127866 rows=963092) (actual time=0.00917..821 rows=990002 loops=1)\n
+

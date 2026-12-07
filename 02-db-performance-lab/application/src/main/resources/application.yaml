@@ -2,7 +2,7 @@ spring:
   application:
     name: performance-lab
   datasource:
-    url: jdbc:mysql://localhost:3306/test?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    url: jdbc:mysql://localhost:3306/performance_lab?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
     username: lab
     password: lab
 
@@ -15,4 +15,9 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,metrics
+        include: health,metrics,prometheus
+
+server:
+  tomcat:
+    mbeanregistry:
+      enabled: true

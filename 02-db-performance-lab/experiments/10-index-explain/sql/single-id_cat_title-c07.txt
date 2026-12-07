@@ -1,0 +1,14 @@
+-- SELECT id, category, title FROM records WHERE category = 'c07'
+
+## EXPLAIN
+1	SIMPLE	records	NULL	ref	idx_records_category	idx_records_category	202	const	18362	100.00	NULL
+
+## EXPLAIN FORMAT=JSON
+{\n  "query_block": {\n    "select_id": 1,\n    "cost_info": {\n      "query_cost": "17787.20"\n    },\n    "table": {\n      "table_name": "records",\n      "access_type": "ref",\n      "possible_keys": [\n        "idx_records_category"\n      ],\n      "key": "idx_records_category",\n      "used_key_parts": [\n        "category"\n      ],\n      "key_length": "202",\n      "ref": [\n        "const"\n      ],\n      "rows_examined_per_scan": 18362,\n      "rows_produced_per_join": 18362,\n      "filtered": "100.00",\n      "cost_info": {\n        "read_cost": "15951.00",\n        "eval_cost": "1836.20",\n        "prefix_cost": "17787.20",\n        "data_read_per_join": "11M"\n      },\n      "used_columns": [\n        "id",\n        "title",\n        "category"\n      ]\n    }\n  }\n}
+
+## EXPLAIN ANALYZE (전체)
+-> Index lookup on records using idx_records_category (category='c07')  (cost=17787 rows=18362) (actual time=2.45..250 rows=10202 loops=1)\n
+
+## EXPLAIN ANALYZE (LIMIT 100)
+-> Limit: 100 row(s)  (cost=17660 rows=100) (actual time=3.52..3.53 rows=100 loops=1)\n    -> Index lookup on records using idx_records_category (category='c07')  (cost=17660 rows=18362) (actual time=3.52..3.53 rows=100 loops=1)\n
+

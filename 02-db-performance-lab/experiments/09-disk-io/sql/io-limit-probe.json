@@ -1,0 +1,16 @@
+{
+  "no-limit": {
+    "rc": 0,
+    "stdout": "67108864 bytes (67 MB, 64 MiB) copied, 0.040665 s, 1.7 GB/s",
+    "stderr": ""
+  },
+  "write-bps-8mb": {
+    "rc": 0,
+    "stdout": "67108864 bytes (67 MB, 64 MiB) copied, 7.97041 s, 8.4 MB/s",
+    "stderr": ""
+  },
+  "docker_update_supports_blkio_device": false,
+  "docker_update_blkio_options": [
+    "--blkio-weight uint16        Block IO (relative weight), between 10"
+  ]
+}

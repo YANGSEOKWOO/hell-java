@@ -1,0 +1,9 @@
+{
+  "label": "512m",
+  "update_rc": 0,
+  "update_stderr": "",
+  "state": "exited",
+  "oom_killed": true,
+  "restart_count": 0,
+  "memory": 536870912
+}

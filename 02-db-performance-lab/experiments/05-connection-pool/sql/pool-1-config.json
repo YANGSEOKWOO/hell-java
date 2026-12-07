@@ -1,0 +1,14 @@
+{
+  "checked_at": "2026-12-07T00:22:48.661+09:00",
+  "mysql_cpus": 2.0,
+  "mysql_memory_bytes": 2147483648,
+  "mysql_memory_swap_bytes": 2147483648,
+  "mysql_state": "running",
+  "innodb_buffer_pool_size": 134217728,
+  "hikari_max": 1.0,
+  "hikari_min": 1.0,
+  "indexes": [
+    "idx_records_category\tcategory",
+    "PRIMARY\tid"
+  ]
+}

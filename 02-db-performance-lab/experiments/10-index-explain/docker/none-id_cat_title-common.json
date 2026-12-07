@@ -1,0 +1,43 @@
+{
+  "condition": "none-id_cat_title-common",
+  "samples": [
+    {
+      "ts": 1796574231.233581,
+      "read": "2026-12-06T16:23:51.232170255Z",
+      "cpu_percent": 54.42,
+      "cpu_total_usage_ns": 357578173000,
+      "online_cpus": 12,
+      "throttling_periods": 2212,
+      "throttled_periods": 1642,
+      "throttled_time_ns": 687462151000,
+      "mem_usage_bytes": 614916096,
+      "mem_inactive_file_bytes": 737280,
+      "mem_used_bytes": 614178816,
+      "mem_anon_bytes": 608342016,
+      "mem_file_bytes": 1622016,
+      "mem_limit_bytes": 2147483648,
+      "oom_events": null,
+      "blkio_read_bytes": 23949414400,
+      "blkio_write_bytes": 19910656
+    },
+    {
+      "ts": 1796574232.238867,
+      "read": "2026-12-06T16:23:52.236432256Z",
+      "cpu_percent": 204.557,
+      "cpu_total_usage_ns": 359582833000,
+      "online_cpus": 12,
+      "throttling_periods": 2222,
+      "throttled_periods": 1652,
+      "throttled_time_ns": 690209734000,
+      "mem_usage_bytes": 788754432,
+      "mem_inactive_file_bytes": 737280,
+      "mem_used_bytes": 788017152,
+      "mem_anon_bytes": 778391552,
+      "mem_file_bytes": 1622016,
+      "mem_limit_bytes": 2147483648,
+      "oom_events": null,
+      "blkio_read_bytes": 23949414400,
+      "blkio_write_bytes": 19910656
+    }
+  ]
+}

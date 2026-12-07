@@ -1,0 +1,37 @@
+{
+  "requested": 268435456,
+  "actual": 268435456,
+  "after_restart_status": {
+    "ts": 1796601669.638342,
+    "time": "2026-12-07T09:01:09.638+09:00",
+    "values": {
+      "Com_select": 21,
+      "Handler_read_key": 1803,
+      "Handler_read_next": 4054,
+      "Handler_read_rnd_next": 753,
+      "Innodb_buffer_pool_pages_data": 982,
+      "Innodb_buffer_pool_pages_free": 15401,
+      "Innodb_buffer_pool_pages_total": 16384,
+      "Innodb_buffer_pool_read_requests": 15057,
+      "Innodb_buffer_pool_reads": 839,
+      "Innodb_buffer_pool_wait_free": 0,
+      "Innodb_data_read": 15567360,
+      "Innodb_data_reads": 975,
+      "Innodb_data_writes": 57,
+      "Innodb_data_written": 325120,
+      "Innodb_row_lock_current_waits": 0,
+      "Innodb_row_lock_time": 0,
+      "Innodb_row_lock_waits": 0,
+      "Innodb_rows_read": 1,
+      "Max_used_connections": 8,
+      "Questions": 57,
+      "Threads_connected": 8,
+      "Threads_running": 2
+    }
+  },
+  "load_at_startup": "1",
+  "buffer_pool_filename": "ib_buffer_pool_exp08_none",
+  "dump_at_shutdown": "0",
+  "load_status": "Innodb_buffer_pool_load_status\tBuffer pool(s) load completed at 261207  0:01:07",
+  "warmup_requests": 301223
+}

@@ -1,0 +1,12 @@
+{
+  "count": 1,
+  "table_rows_estimate": 1,
+  "data_length": 16384,
+  "index_length": 16384,
+  "data_free": 0,
+  "tablespace_file_size": 131072,
+  "index_sizes_bytes": {
+    "PRIMARY": 16384,
+    "idx_records_category": 16384
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "count": 1000001,
+  "table_rows_estimate": 963092,
+  "data_length": 609222656,
+  "index_length": 37322752,
+  "data_free": 2097152,
+  "tablespace_file_size": 658505728,
+  "index_sizes_bytes": {
+    "PRIMARY": 609222656,
+    "idx_exp10_category_title": 37322752
+  }
+}

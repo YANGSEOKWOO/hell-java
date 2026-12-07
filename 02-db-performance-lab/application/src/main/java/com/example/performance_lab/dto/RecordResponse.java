@@ -19,6 +19,5 @@ public record RecordResponse(
                 record.getContent(),
                 record.getCategory(),
                 record.getCreatedAt());
-        }
     }
 }

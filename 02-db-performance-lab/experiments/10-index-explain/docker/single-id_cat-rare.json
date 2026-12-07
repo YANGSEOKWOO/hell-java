@@ -1,0 +1,24 @@
+{
+  "condition": "single-id_cat-rare",
+  "samples": [
+    {
+      "ts": 1796574051.626591,
+      "read": "2026-12-06T16:20:51.62461038Z",
+      "cpu_percent": 117.631,
+      "cpu_total_usage_ns": 53549259000,
+      "online_cpus": 12,
+      "throttling_periods": 416,
+      "throttled_periods": 248,
+      "throttled_time_ns": 78060578000,
+      "mem_usage_bytes": 700821504,
+      "mem_inactive_file_bytes": 786432,
+      "mem_used_bytes": 700035072,
+      "mem_anon_bytes": 688955392,
+      "mem_file_bytes": 1671168,
+      "mem_limit_bytes": 2147483648,
+      "oom_events": null,
+      "blkio_read_bytes": 1435258880,
+      "blkio_write_bytes": 17014784
+    }
+  ]
+}

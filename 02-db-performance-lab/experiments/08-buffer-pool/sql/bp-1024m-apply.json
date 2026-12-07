@@ -1,0 +1,40 @@
+{
+  "requested": 1073741824,
+  "actual": 1207959552,
+  "after_restart_status": {
+    "ts": 1796602223.11936,
+    "time": "2026-12-07T09:10:23.119+09:00",
+    "values": {
+      "Com_select": 31,
+      "Handler_read_key": 1803,
+      "Handler_read_next": 4054,
+      "Handler_read_rnd_next": 753,
+      "Innodb_buffer_pool_pages_data": 982,
+      "Innodb_buffer_pool_pages_free": 72740,
+      "Innodb_buffer_pool_pages_total": 73728,
+      "Innodb_buffer_pool_read_requests": 15279,
+      "Innodb_buffer_pool_reads": 840,
+      "Innodb_buffer_pool_wait_free": 0,
+      "Innodb_data_read": 15550976,
+      "Innodb_data_reads": 975,
+      "Innodb_data_writes": 55,
+      "Innodb_data_written": 215552,
+      "Innodb_row_lock_current_waits": 0,
+      "Innodb_row_lock_time": 0,
+      "Innodb_row_lock_waits": 0,
+      "Innodb_rows_read": 1,
+      "Max_used_connections": 13,
+      "Questions": 82,
+      "Threads_connected": 13,
+      "Threads_running": 2
+    }
+  },
+  "load_at_startup": "1",
+  "buffer_pool_filename": "ib_buffer_pool_exp08_none",
+  "dump_at_shutdown": "0",
+  "load_status": "Innodb_buffer_pool_load_status\tBuffer pool(s) load completed at 261207  0:10:21",
+  "instances": "3",
+  "chunk_size": "134217728",
+  "rounded_by_mysql": true,
+  "warmup_requests": 297096
+}

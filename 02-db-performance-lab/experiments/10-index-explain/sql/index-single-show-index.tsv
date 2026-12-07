@@ -1,0 +1,2 @@
+records	0	PRIMARY	1	id	A	939014	NULL	NULL		BTREE			YES	NULL
+records	1	idx_records_category	1	category	A	46	NULL	NULL		BTREE			YES	NULL

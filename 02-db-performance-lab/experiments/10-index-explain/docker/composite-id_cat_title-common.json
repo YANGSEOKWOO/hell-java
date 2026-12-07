@@ -1,0 +1,24 @@
+{
+  "condition": "composite-id_cat_title-common",
+  "samples": [
+    {
+      "ts": 1796574272.35989,
+      "read": "2026-12-06T16:24:32.355165469Z",
+      "cpu_percent": 179.901,
+      "cpu_total_usage_ns": 424892520000,
+      "online_cpus": 12,
+      "throttling_periods": 2623,
+      "throttled_periods": 1946,
+      "throttled_time_ns": 780453944000,
+      "mem_usage_bytes": 794275840,
+      "mem_inactive_file_bytes": 827392,
+      "mem_used_bytes": 793448448,
+      "mem_anon_bytes": 784183296,
+      "mem_file_bytes": 1712128,
+      "mem_limit_bytes": 2147483648,
+      "oom_events": null,
+      "blkio_read_bytes": 25829183488,
+      "blkio_write_bytes": 345235456
+    }
+  ]
+}

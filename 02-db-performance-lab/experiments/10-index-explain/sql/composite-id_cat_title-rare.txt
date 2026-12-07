@@ -1,0 +1,14 @@
+-- SELECT id, category, title FROM records WHERE category = 'rare'
+
+## EXPLAIN
+1	SIMPLE	records	NULL	ref	idx_exp10_category_title	idx_exp10_category_title	202	const	100	100.00	Using index
+
+## EXPLAIN FORMAT=JSON
+{\n  "query_block": {\n    "select_id": 1,\n    "cost_info": {\n      "query_cost": "18.07"\n    },\n    "table": {\n      "table_name": "records",\n      "access_type": "ref",\n      "possible_keys": [\n        "idx_exp10_category_title"\n      ],\n      "key": "idx_exp10_category_title",\n      "used_key_parts": [\n        "category"\n      ],\n      "key_length": "202",\n      "ref": [\n        "const"\n      ],\n      "rows_examined_per_scan": 100,\n      "rows_produced_per_join": 100,\n      "filtered": "100.00",\n      "using_index": true,\n      "cost_info": {\n        "read_cost": "8.07",\n        "eval_cost": "10.00",\n        "prefix_cost": "18.07",\n        "data_read_per_join": "61K"\n      },\n      "used_columns": [\n        "id",\n        "title",\n        "category"\n      ]\n    }\n  }\n}
+
+## EXPLAIN ANALYZE (전체)
+-> Covering index lookup on records using idx_exp10_category_title (category='rare')  (cost=18.1 rows=100) (actual time=0.00908..0.023 rows=100 loops=1)\n
+
+## EXPLAIN ANALYZE (LIMIT 100)
+-> Limit: 100 row(s)  (cost=18.1 rows=100) (actual time=0.00812..0.0257 rows=100 loops=1)\n    -> Covering index lookup on records using idx_exp10_category_title (category='rare')  (cost=18.1 rows=100) (actual time=0.00792..0.0217 rows=100 loops=1)\n
+
