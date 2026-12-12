@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/blog_test?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    hikari:
+      minimum-idle: 2
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:drop-blog.sql, file:../schema.sql
+
+blog:
+  cursor:
+    secret: test-secret
