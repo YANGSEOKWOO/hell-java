@@ -1,0 +1,12 @@
+# 개발서버(로컬): compose.yaml의 lab-mysql에 붙는다.
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/performance_lab?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    username: lab
+    password: lab
+
+blog:
+  cursor:
+    secret: local-dev-secret
+  image:
+    base-url: https://images.local/

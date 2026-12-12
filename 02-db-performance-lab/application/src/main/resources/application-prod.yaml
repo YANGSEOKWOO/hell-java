@@ -1,0 +1,24 @@
+# 실서버: 접속 정보와 비밀키는 환경변수로만 받는다. 기본값이 없어서 빠지면 서버가 뜨지 않는다.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+
+blog:
+  cursor:
+    secret: ${BLOG_CURSOR_SECRET:}   # 비어 있으면 BlogProperties 검증에서 시작을 막는다
+  image:
+    base-url: ${IMAGE_BASE_URL:}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
