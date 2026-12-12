@@ -94,6 +94,7 @@ class PostCommandServiceTest {
     @DisplayName("작성: 제목 양옆 공백을 지우고, 썸네일이 없으면 첫 사진, 사진은 순서대로 ACTIVE")
     void create() {
         usable("k1", "k2");
+        when(images.activate(anyLong(), eq(List.of("k1", "k2")))).thenReturn(2);
         long id = service.create(ME, req("  제목  ", List.of(" Java ", "java", "Spring"), List.of("k1", "k2"), null));
 
         verify(posts).insert(eq(id), eq(ME), eq("제목"), eq("본문"), eq("k1"), eq(NOW));
@@ -132,6 +133,15 @@ class PostCommandServiceTest {
         verifyNoInteractions(posts);
     }
 
+    @Test
+    @DisplayName("검사 뒤 다른 요청이 사진을 가져가 연결 행 수가 모자라면 400 (트랜잭션 롤백)")
+    void lostRace() {
+        usable("k1");
+        when(images.activate(anyLong(), eq(List.of("k1")))).thenReturn(0);
+        assertThatThrownBy(() -> service.create(ME, req("t", null, List.of("k1"), null)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     // ---- 수정·삭제 ----
 
     @Test
@@ -141,6 +151,7 @@ class PostCommandServiceTest {
         when(images.findByKeys(any())).thenReturn(List.of(
                 new ImageRow("old", ME, POST, "ACTIVE"), new ImageRow("new", ME, null, "PENDING")));
         when(storage.exists(any())).thenReturn(true);
+        when(images.activate(POST, List.of("old", "new"))).thenReturn(2);
 
         service.update(ME, POST, req("t", null, List.of("old", "new"), "new"));
 

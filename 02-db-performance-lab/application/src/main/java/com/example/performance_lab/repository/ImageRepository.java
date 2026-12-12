@@ -35,12 +35,23 @@ public class ImageRepository {
                 .list();
     }
 
-    /** 글에 연결한다. 순서가 글 안의 사진 순서다 */
-    public void activate(long postId, List<String> keys) {
+    /**
+     * 글에 연결한다. 순서가 글 안의 사진 순서다.
+     * 아직 어느 글에도 안 붙은 사진(PENDING)이나 이미 이 글의 사진만 바꾼다. 바꾼 행 수를 돌려준다.
+     * UPDATE는 최신 커밋 상태를 보고 행을 잠그므로, 같은 키를 두 요청이 동시에 연결하면 뒤 요청은 0행이 된다.
+     */
+    public int activate(long postId, List<String> keys) {
+        int updated = 0;
         for (int i = 0; i < keys.size(); i++) {
-            jdbc.sql("UPDATE post_images SET status = 'ACTIVE', post_id = ?, sort_order = ? WHERE file_key = ?")
-                    .params(postId, i, keys.get(i)).update();
+            updated += jdbc.sql("""
+                            UPDATE post_images SET status = 'ACTIVE', post_id = :postId, sort_order = :order
+                            WHERE file_key = :key
+                              AND (status = 'PENDING' OR (status = 'ACTIVE' AND post_id = :postId))
+                            """)
+                    .param("postId", postId).param("order", i).param("key", keys.get(i))
+                    .update();
         }
+        return updated;
     }
 
     /** 글의 사진 중 keep에 없는 것을 삭제 대상으로 */
@@ -66,16 +77,21 @@ public class ImageRepository {
                 .param(postId).query(String.class).list();
     }
 
-    /** 정리 대상: 기한이 지난 PENDING과 모든 DELETED */
-    public List<String> findCleanupTargets(Instant pendingBefore) {
-        return jdbc.sql("""
-                        SELECT file_key FROM post_images
-                        WHERE (status = 'PENDING' AND created_at <= ?) OR status = 'DELETED'
-                        """)
-                .param(Timestamp.from(pendingBefore)).query(String.class).list();
+    /**
+     * 기한이 지난 PENDING을 DELETED로 바꿔 정리 대상으로 선점한다. 바꾼 행 수를 돌려준다.
+     * 이미 글에 연결된(ACTIVE) 사진은 조건에 걸리지 않고, 선점된 뒤의 글 저장은 연결에 실패한다.
+     */
+    public int expirePending(Instant pendingBefore) {
+        return jdbc.sql("UPDATE post_images SET status = 'DELETED' WHERE status = 'PENDING' AND created_at <= ?")
+                .param(Timestamp.from(pendingBefore)).update();
     }
 
+    public List<String> findDeleted() {
+        return jdbc.sql("SELECT file_key FROM post_images WHERE status = 'DELETED'").query(String.class).list();
+    }
+
+    /** DELETED 행만 지운다 (파일을 지운 뒤 호출) */
     public void deleteRow(String fileKey) {
-        jdbc.sql("DELETE FROM post_images WHERE file_key = ?").param(fileKey).update();
+        jdbc.sql("DELETE FROM post_images WHERE file_key = ? AND status = 'DELETED'").param(fileKey).update();
     }
 }

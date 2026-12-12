@@ -12,7 +12,8 @@ import java.time.Duration;
 
 /**
  * 사진 정리 배치. 글에 연결되지 않은 지 24시간 지난 PENDING과 DELETED 사진을 저장소와 DB에서 지운다.
- * 저장소에서 먼저 지우고 성공한 것만 행을 지운다. 실패한 행은 남아 다음 실행 때 다시 시도된다.
+ * 기한 지난 PENDING을 먼저 DELETED로 선점한 뒤, 저장소에서 지우고 성공한 것만 행을 지운다.
+ * 실패한 행은 남아 다음 실행 때 다시 시도된다.
  */
 @Slf4j
 @Service
@@ -29,7 +30,8 @@ public class ImageCleanupService {
     public void run() {
         int deleted = 0;
         int failed = 0;
-        for (String key : images.findCleanupTargets(clock.instant().minus(PENDING_TTL))) {
+        images.expirePending(clock.instant().minus(PENDING_TTL));
+        for (String key : images.findDeleted()) {
             try {
                 storage.delete(key);
                 images.deleteRow(key);

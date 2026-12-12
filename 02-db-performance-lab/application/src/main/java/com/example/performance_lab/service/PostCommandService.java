@@ -39,7 +39,7 @@ public class PostCommandService {
         long id = TsidCreator.getTsid().toLong();
         posts.insert(id, memberId, v.title(), v.content(), v.thumbnailKey(), clock.instant());
         posts.replaceTags(id, v.tags());
-        images.activate(id, v.imageKeys());
+        activate(id, v.imageKeys());
         return id;
     }
 
@@ -52,7 +52,7 @@ public class PostCommandService {
         posts.update(postId, v.title(), v.content(), v.thumbnailKey(), clock.instant());
         posts.replaceTags(postId, v.tags());
         images.markDeletedExcept(postId, v.imageKeys());
-        images.activate(postId, v.imageKeys());
+        activate(postId, v.imageKeys());
     }
 
     /** 소프트 삭제. 복구는 없다 */
@@ -61,6 +61,13 @@ public class PostCommandService {
         checkOwner(memberId, postId);
         posts.softDelete(postId, clock.instant());
         images.markAllDeleted(postId);
+    }
+
+    /** 검사와 연결 사이에 다른 요청(같은 키의 글 저장, 정리 배치)이 끼어들면 행 수가 모자라다: 400으로 롤백 */
+    private void activate(long postId, List<String> keys) {
+        if (images.activate(postId, keys) != keys.size()) {
+            throw new IllegalArgumentException("다른 요청이 사용 중인 사진이 있습니다. 다시 시도해 주세요.");
+        }
     }
 
     private void checkOwner(long memberId, long postId) {
