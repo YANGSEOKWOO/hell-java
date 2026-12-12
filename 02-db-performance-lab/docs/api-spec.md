@@ -125,7 +125,7 @@ curl 'http://localhost:8080/posts?searchType=TAG&keyword=Java&period=WEEK&sort=L
 curl 'http://localhost:8080/posts?cursor=eyJ...signature'
 ```
 
-## GET /posts/{id}
+## GET `/posts/{id}`
 
 글 상세를 조회합니다. 회원(`X-Member-Id` 있음)이 조회하면 같은 글은 KST 날짜당 한 번만 조회수를 올립니다. 비회원 조회는 세지 않습니다.
 
@@ -202,7 +202,7 @@ curl 'http://localhost:8080/posts?cursor=eyJ...signature'
 
 - 검증에 실패하거나 사진 키 중 하나라도 저장소에 없으면 `400`이고, 글과 사진 상태는 바뀌지 않습니다.
 
-## PUT /posts/{id}
+## PUT `/posts/{id}`
 
 본문은 `POST /posts`와 같습니다. 글 전체를 새 내용으로 바꿉니다.
 
@@ -211,7 +211,7 @@ curl 'http://localhost:8080/posts?cursor=eyJ...signature'
 
 **응답 `200 OK`**: `{ "id": "0K3QYH1N6A8ZP" }`
 
-## DELETE /posts/{id}
+## DELETE `/posts/{id}`
 
 글을 소프트 삭제합니다. 데이터는 남고 삭제 시각이 기록됩니다. 글의 사진은 삭제 대상이 됩니다. 복구 API는 없습니다.
 

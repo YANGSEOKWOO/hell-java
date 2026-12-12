@@ -84,7 +84,7 @@ ID는 TSID를 써요. DB에는 `BIGINT`, API에는 13자 문자열로 나가요.
 
 ## 기록장 목록 API
 
-`GET /records` 설명, 사용자 가정, 인덱스 선택 이유, EXPLAIN 결과는 [`application/README.md`](application/README.md)에 있습니다.
+이전 기록장 `GET /records` API의 설명, 사용자 가정, 인덱스 선택 이유, EXPLAIN 결과는 [`docs/archive/records-list-api.md`](docs/archive/records-list-api.md)에 보관했습니다.
 
 ## 부하 실험
 
