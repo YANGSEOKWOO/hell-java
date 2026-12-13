@@ -24,10 +24,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * T11: 제목·내용 구간 LIKE (AC-28, AC-29, AC-30, AC-31).
- * 글 1~20번을 1분 간격으로 쓰고, 구간 5행·요청당 2구간·페이지 3개로 줄여 경계를 본다.
+ * 글 1~20번을 1분 간격으로 쓰고, 구간 5행·페이지 3개로 줄여 경계를 본다. 요청 한 번에 한 구간만 찾는다.
  * 구간(최신부터): R1 = 20~16, R2 = 15~11, R3 = 10~6, R4 = 5~1
  */
-@TestPropertySource(properties = {"blog.page-size=3", "blog.search.range-size=5", "blog.search.max-ranges=2"})
+@TestPropertySource(properties = {"blog.page-size=3", "blog.search.range-size=5"})
 class PostRangeSearchIntegrationTest extends IntegrationTest {
 
     private long author;
@@ -67,27 +67,24 @@ class PostRangeSearchIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("AC-28·29: 첫 구간에서 모자라면 다음 구간까지 찾아 최신순으로 채운다")
-    void fillsAcrossRanges() throws Exception {
+    @DisplayName("AC-30: 요청 한 번에 한 구간만 찾는다. 구간을 다 보면 needMoreSearch로 버튼을 띄우고, cursor로 다음 구간 하나를 찾는다")
+    void oneRangePerRequest() throws Exception {
         posts(Map.of(20, b -> b.title("자바 20"), 12, b -> b.title("자바 12"),
                 11, b -> b.title("자바 11"), 3, b -> b.title("자바 3")));
-        search("TITLE", "자바", "LATEST")
-                .andExpect(jsonPath("$.items[*].id", contains(id(20), id(12), id(11))))
-                .andExpect(jsonPath("$.needMoreSearch").value(false))
-                .andExpect(jsonPath("$.hasNext").value(true));
-    }
-
-    @Test
-    @DisplayName("AC-30: 2구간을 훑고도 못 채우면 needMoreSearch와 searchedUntil을 주고, 이어서 찾다 끝나면 hasNext=false")
-    void needMoreSearch() throws Exception {
-        posts(Map.of(20, b -> b.title("자바 20"), 3, b -> b.title("자바 3")));
-        ResultActions first = search("TITLE", "자바", "LATEST")
+        ResultActions r1 = search("TITLE", "자바", "LATEST")
                 .andExpect(jsonPath("$.items[*].id", contains(id(20))))
                 .andExpect(jsonPath("$.needMoreSearch").value(true))
-                .andExpect(jsonPath("$.searchedUntil").value(at(11).toString()))
-                .andExpect(jsonPath("$.hasNext").value(true))
-                .andExpect(jsonPath("$.nextCursor", notNullValue()));
-        next(first)
+                .andExpect(jsonPath("$.searchedUntil").value(at(16).toString()))
+                .andExpect(jsonPath("$.hasNext").value(true));
+        ResultActions r2 = next(r1)
+                .andExpect(jsonPath("$.items[*].id", contains(id(12), id(11))))
+                .andExpect(jsonPath("$.needMoreSearch").value(true))
+                .andExpect(jsonPath("$.searchedUntil").value(at(11).toString()));
+        ResultActions r3 = next(r2)
+                .andExpect(jsonPath("$.items", empty()))
+                .andExpect(jsonPath("$.needMoreSearch").value(true))
+                .andExpect(jsonPath("$.searchedUntil").value(at(6).toString()));
+        next(r3)
                 .andExpect(jsonPath("$.items[*].id", contains(id(3))))
                 .andExpect(jsonPath("$.searchedUntil").value(at(1).toString()))
                 .andExpect(jsonPath("$.needMoreSearch").value(false))
@@ -96,15 +93,29 @@ class PostRangeSearchIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("AC-30: 첫 구간에서 다 차면 needMoreSearch=false이고, 같은 구간의 나머지부터 이어 받는다")
-    void filledInFirstRange() throws Exception {
+    @DisplayName("AC-29: 한 구간의 일치 글이 페이지보다 많으면 같은 구간에서 스크롤로 이어 받고, 구간이 끝나면 버튼")
+    void scrollWithinRange() throws Exception {
         posts(Map.of(20, b -> b.title("자바"), 19, b -> b.title("자바"), 18, b -> b.title("자바"),
                 17, b -> b.title("자바"), 12, b -> b.title("자바")));
         ResultActions first = search("TITLE", "자바", "LATEST")
                 .andExpect(jsonPath("$.items[*].id", contains(id(20), id(19), id(18))))
                 .andExpect(jsonPath("$.needMoreSearch").value(false))
                 .andExpect(jsonPath("$.hasNext").value(true));
-        next(first).andExpect(jsonPath("$.items[*].id", contains(id(17), id(12))));
+        ResultActions second = next(first)
+                .andExpect(jsonPath("$.items[*].id", contains(id(17))))
+                .andExpect(jsonPath("$.needMoreSearch").value(true));
+        next(second).andExpect(jsonPath("$.items[*].id", contains(id(12))));
+    }
+
+    @Test
+    @DisplayName("AC-30: 한 구간에서 딱 페이지 크기만큼 찾아도, 구간이 끝났으면 다음 구간은 버튼으로만 간다")
+    void exactPageEndsRange() throws Exception {
+        posts(Map.of(20, b -> b.title("자바"), 19, b -> b.title("자바"), 18, b -> b.title("자바"),
+                12, b -> b.title("자바")));
+        search("TITLE", "자바", "LATEST")
+                .andExpect(jsonPath("$.items[*].id", contains(id(20), id(19), id(18))))
+                .andExpect(jsonPath("$.needMoreSearch").value(true))
+                .andExpect(jsonPath("$.hasNext").value(true));
     }
 
     @Test
@@ -113,7 +124,8 @@ class PostRangeSearchIntegrationTest extends IntegrationTest {
         posts(Map.of(20, b -> b.title("자바").likes(1), 19, b -> b.title("자바").likes(5),
                 17, b -> b.title("자바").likes(3), 15, b -> b.title("자바").likes(100)));
         ResultActions first = search("TITLE", "자바", "LIKES")
-                .andExpect(jsonPath("$.items[*].id", contains(id(19), id(17), id(20))));
+                .andExpect(jsonPath("$.items[*].id", contains(id(19), id(17), id(20))))
+                .andExpect(jsonPath("$.needMoreSearch").value(true));
         next(first).andExpect(jsonPath("$.items[*].id", contains(id(15))));
     }
 
@@ -141,12 +153,16 @@ class PostRangeSearchIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("기간 시작보다 오래된 구간까지 가면 더 찾지 않고 hasNext=false")
+    @DisplayName("다음 구간이 기간 시작보다 오래됐으면 버튼을 띄우지 않고 hasNext=false")
     void periodStopsRanges() throws Exception {
-        posts(Map.of(20, b -> b.title("자바")));
-        clock.set(at(20).plus(Duration.ofMinutes(52))); // 최근 1시간 = 12번 글 이후. R2의 가장 오래된 행(11번)이 기간 밖
-        mvc.perform(get("/posts").param("searchType", "TITLE").param("keyword", "자바").param("period", "HOUR"))
+        posts(Map.of(20, b -> b.title("자바"), 14, b -> b.title("자바")));
+        clock.set(at(20).plus(Duration.ofMinutes(52))); // 최근 1시간 = 12번 글 이후. R2(15~11)의 가장 오래된 행(11번)이 기간 밖
+        ResultActions first = mvc.perform(get("/posts").param("searchType", "TITLE").param("keyword", "자바")
+                        .param("period", "HOUR"))
                 .andExpect(jsonPath("$.items[*].id", contains(id(20))))
+                .andExpect(jsonPath("$.needMoreSearch").value(true));
+        next(first)
+                .andExpect(jsonPath("$.items[*].id", contains(id(14))))
                 .andExpect(jsonPath("$.hasNext").value(false))
                 .andExpect(jsonPath("$.needMoreSearch").value(false));
     }

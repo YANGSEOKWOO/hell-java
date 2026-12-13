@@ -10,7 +10,7 @@
 - 사진: `ImageStorage` 인터페이스(`presign`, `exists`, `delete`)와 `InMemoryImageStorage`. 정리 배치는 `ImageCleanupService.cleanup()` 메서드.
 - Cursor: `CursorCodec`이 JSON → Base64URL + HMAC-SHA256(JDK `javax.crypto`, 새 의존성 없음). Jackson은 webmvc에 포함돼 있습니다.
 - 검색: `PostQueryService`가 경로를 고릅니다. 제목·내용은 `findRange(rangeStartId, size)` 서브쿼리 + LIKE를 N번까지 반복하고, 작성자·태그·첫 화면은 인덱스 쿼리 한 번입니다.
-- 설정: `blog.page-size=12`, `blog.search.range-size=10000`, `blog.search.max-ranges=5`, `blog.cursor.secret`, `blog.cursor.ttl=30m`.
+- 설정: `blog.page-size=12`, `blog.search.range-size=10000`, `blog.cursor.secret`, `blog.cursor.ttl=30m`.
 - 테스트: 서비스·코덱은 단위 테스트, SQL은 `lab-mysql`의 `blog_test` DB 통합 테스트(`@SpringBootTest` + `test` 프로필, 각 테스트 전 테이블 비우기).
 
 ## Phase 1: 기반

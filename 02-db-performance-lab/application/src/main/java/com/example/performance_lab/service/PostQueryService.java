@@ -20,7 +20,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -81,55 +80,35 @@ public class PostQueryService {
     }
 
     /**
-     * 제목·내용 검색. 구간을 하나씩 내려가며 일치 글을 모은다.
-     * - 한 구간에서 페이지를 넘치게 채우면, 같은 구간 안의 마지막 글 위치를 Cursor에 담는다.
-     * - 구간을 다 쓰면 다음 구간으로 넘어간다. 요청당 maxRanges 구간까지만 본다.
-     * - 그래도 못 채웠고 더 이전 글이 있으면 needMoreSearch=true.
+     * 제목·내용 검색. 요청 한 번에 한 구간(최신부터 range-size 행)만 찾는다.
+     * - 구간의 일치 글이 페이지보다 많으면, 같은 구간 안의 마지막 글 위치를 Cursor에 담아 스크롤로 이어 준다.
+     * - 구간의 일치 글을 다 보여 줬고 더 이전 글이 있으면 needMoreSearch=true. 다음 구간은 사용자가 버튼을 눌러 요청한다.
      */
     private PostPageResponse rangePage(Cursor c, boolean reset) {
         int size = props.pageSize();
-        int rangeSize = props.search().rangeSize();
         long upper = c.rangeUpperId() != null ? c.rangeUpperId() : c.untilId();
-        Long lastId = c.lastId();
-        Integer lastLike = c.lastLikeCount();
 
-        List<PostRow> collected = new ArrayList<>();
-        Instant searchedUntil = null;
-        boolean moreRows = true;
-
-        for (int scanned = 0; scanned < props.search().maxRanges(); scanned++) {
-            RangeBounds range = repository.rangeBounds(upper, rangeSize);
-            if (range.rowCount() == 0) {
-                moreRows = false;
-                break;
-            }
-            searchedUntil = range.lowCreatedAt();
-            List<PostRow> matches = repository.findRangeMatches(c.searchType(), c.keyword(), c.sort(),
-                    c.periodStart(), range.lowId(), upper);
-            if (lastId != null) {
-                matches = after(matches, c.sort(), lastId, lastLike);
-                lastId = null;
-                lastLike = null;
-            }
-            int need = size + 1 - collected.size();
-            collected.addAll(matches.subList(0, Math.min(need, matches.size())));
-
-            if (collected.size() > size) { // 이 구간에 글이 더 남았다: 같은 구간 안에서 이어 받는다
-                List<PostRow> items = collected.subList(0, size);
-                return response(items, encodeAfter(c, items.getLast(), upper), true, false, searchedUntil, reset);
-            }
-
-            moreRows = range.rowCount() == rangeSize && repository.existsBelow(range.lowId())
-                    && (c.periodStart() == null || !range.lowCreatedAt().isBefore(c.periodStart()));
-            upper = range.lowId();
-            if (!moreRows || collected.size() == size) {
-                break;
-            }
+        RangeBounds range = repository.rangeBounds(upper, props.search().rangeSize());
+        if (range.rowCount() == 0) {
+            return response(List.of(), null, false, false, null, reset);
+        }
+        List<PostRow> matches = repository.findRangeMatches(c.searchType(), c.keyword(), c.sort(),
+                c.periodStart(), range.lowId(), upper);
+        if (c.lastId() != null) {
+            matches = after(matches, c.sort(), c.lastId(), c.lastLikeCount());
         }
 
-        String next = moreRows ? encodeRangeStart(c, upper) : null;
-        boolean needMore = moreRows && collected.size() < size;
-        return response(collected, next, moreRows, needMore, searchedUntil, reset);
+        if (matches.size() > size) { // 이 구간에 글이 더 남았다: 같은 구간 안에서 스크롤로 이어 준다
+            List<PostRow> items = matches.subList(0, size);
+            return response(items, encodeAfter(c, items.getLast(), upper), true, false,
+                    range.lowCreatedAt(), reset);
+        }
+
+        boolean olderInPeriod = range.rowCount() == props.search().rangeSize()
+                && repository.existsBelow(range.lowId())
+                && (c.periodStart() == null || !range.lowCreatedAt().isBefore(c.periodStart()));
+        String next = olderInPeriod ? encodeRangeStart(c, range.lowId()) : null;
+        return response(matches, next, olderInPeriod, olderInPeriod, range.lowCreatedAt(), reset);
     }
 
     /** 이미 준 위치 다음의 글만 남긴다. 정렬 순서는 SQL에서 맞춰 왔다 */

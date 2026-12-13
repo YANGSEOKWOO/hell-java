@@ -104,7 +104,7 @@ GET /posts?cursor=<이전 응답의 nextCursor>
 | `items` | 최대 12개. 삭제된 글은 들어가지 않습니다. `thumbnailUrl`은 사진이 없으면 `null`입니다 |
 | `nextCursor` | 다음 페이지 Cursor. `hasNext`가 `false`면 `null` |
 | `hasNext` | 더 받을 결과가 있는지 |
-| `needMoreSearch` | 제목·내용 검색이 요청당 최대 구간 수까지 찾고 멈췄는지. `true`면 화면에 "더 이전 글에서 찾기" 버튼을 보여주고, 누르면 `nextCursor`로 요청합니다 |
+| `needMoreSearch` | 제목·내용 검색이 현재 구간(최신부터 1만 행)을 다 찾았고 더 이전 글이 남았는지. `true`면 화면에 "더 이전 글에서 찾기" 버튼을 보여주고, 누르면 `nextCursor`로 다음 구간 하나를 찾습니다 |
 | `searchedUntil` | 제목·내용 검색에서 지금까지 찾은 범위의 가장 오래된 작성 시각. "~까지 찾았습니다" 표시에 씁니다. 다른 경우 `null` |
 | `reset` | `true`면 Cursor가 잘못됐거나 만료돼 첫 페이지를 다시 준 것입니다. 클라이언트는 목록을 비우고 다시 그립니다 |
 

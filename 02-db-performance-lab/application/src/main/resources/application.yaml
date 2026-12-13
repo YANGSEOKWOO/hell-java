@@ -25,7 +25,6 @@ server:
 blog:
   page-size: 12
   search:
-    range-size: 10000   # 제목·내용 검색 구간 크기 (행 개수)
-    max-ranges: 5       # 요청 한 번에 훑을 최대 구간 수. 멘토 피드백 후 확정
+    range-size: 10000   # 제목·내용 검색 구간 크기 (행 개수). 요청 한 번에 한 구간만 찾는다
   cursor:
     ttl: 30m

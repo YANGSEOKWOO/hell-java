@@ -11,7 +11,7 @@
 - 사진 저장소는 `ImageStorage` 인터페이스와 메모리 가짜 구현만 둡니다. 사용자 결정입니다.
 - SQL 테스트는 로컬 `lab-mysql`의 `blog_test` DB에서 통합 테스트로 돌립니다. 사용자 결정입니다.
 - 좋아요는 취소할 수 있습니다. 사용자 결정입니다.
-- 요청당 최대 구간 수 N은 설정값(`blog.search.max-ranges`)으로 두고 기본값은 5입니다. 멘토 피드백 후 바꿉니다. 근거: 측정상 제목+내용 구간당 약 26ms라 5구간이면 약 130ms입니다.
+- 제목·내용 검색은 요청 한 번에 한 구간(`blog.search.range-size`, 기본 1만 행)만 찾습니다. 다음 구간은 사용자가 "더 이전 글에서 찾기"를 눌러 요청합니다. 근거: 측정상 구간 하나가 제목 약 8ms, 제목+내용 약 26ms입니다. (2026-12-13 변경: 요청당 최대 5구간 자동 넘김에서 바꿨습니다)
 - 한 페이지 크기는 12, 구간 크기는 1만 행입니다. 테스트에서는 설정값으로 줄여 경계를 검증합니다.
 - `id`는 TSID로 만듭니다. 시간 순서대로 커지므로 행 개수 구간의 전제를 만족합니다.
 - Cursor 서명 키는 설정값(`blog.cursor.secret`)입니다.
@@ -67,8 +67,8 @@
 - AC-26: When `searchType=AUTHOR`로 요청하면, the 서비스 shall 이름이 정확히 같은 작성자의 글만 돌려줍니다. 이름 일부만 같으면 돌려주지 않습니다.
 - AC-27: When `searchType=TAG`로 요청하면, the 서비스 shall 검색어를 소문자로 바꾸고 양옆 공백을 지운 뒤 정확히 같은 태그가 붙은 글만 돌려줍니다.
 - AC-28: When `searchType=TITLE|CONTENT|TITLE_CONTENT`로 요청하면, the 서비스 shall 해당 필드에 검색어가 일부라도 들어 있는 글만 최신 구간부터 돌려줍니다.
-- AC-29: While 제목·내용 검색에서 한 구간의 결과가 12개 미만이면, the 서비스 shall 다음 구간으로 넘어가 계속 찾습니다.
-- AC-30: When 제목·내용 검색이 N구간을 훑고도 12개를 못 채웠고 더 이전 글이 남아 있으면, the 서비스 shall 찾은 만큼 돌려주고 `needMoreSearch=true`, `searchedUntil`(찾은 가장 오래된 행의 작성 시각), `nextCursor`를 줍니다. N-1구간 안에 12개가 차면 `needMoreSearch=false`입니다. 남은 글이 없으면 `hasNext=false`입니다.
+- AC-29: While 제목·내용 검색에서 한 구간의 일치 글이 12개를 넘으면, the 서비스 shall 12개를 주고 `needMoreSearch=false`로 같은 구간의 나머지를 다음 페이지(스크롤)로 이어 줍니다. (2026-12-13 변경: 요청 한 번에 한 구간만 찾습니다. 다음 구간으로 자동으로 넘어가지 않습니다)
+- AC-30: When 제목·내용 검색에서 한 구간의 일치 글을 모두 보여 줬고 더 이전 글이 남아 있으면, the 서비스 shall 찾은 만큼 돌려주고 `needMoreSearch=true`, `searchedUntil`(그 구간의 가장 오래된 행의 작성 시각), `nextCursor`를 줍니다. 그 `nextCursor`로 요청하면 다음 구간 하나를 찾습니다. 남은 글이 없거나 다음 구간이 기간 밖이면 `hasNext=false`입니다.
 - AC-31: When 제목·내용 검색에서 `sort=LIKES`로 요청하면, the 서비스 shall 구간 안의 일치 글을 좋아요순으로 돌려줍니다.
 - AC-32: While 작성자·태그 검색이거나 검색이 없으면, the 서비스 shall `needMoreSearch=false`, `searchedUntil=null`을 줍니다.
 - AC-33: If `searchType`과 `keyword` 중 하나만 오면, then the 서비스 shall 400을 돌려줍니다.

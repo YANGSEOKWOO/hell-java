@@ -13,8 +13,8 @@ import java.time.Duration;
 @ConfigurationProperties("blog")
 public record BlogProperties(int pageSize, @Valid Search search, @Valid CursorProps cursor, @Valid Image image) {
 
-    /** @param rangeSize 제목·내용 검색 구간 크기(행), @param maxRanges 요청 한 번에 훑을 최대 구간 수 */
-    public record Search(int rangeSize, int maxRanges) {
+    /** @param rangeSize 제목·내용 검색 구간 크기(행). 요청 한 번에 한 구간만 찾는다 */
+    public record Search(int rangeSize) {
     }
 
     public record CursorProps(@NotBlank String secret, @NotNull Duration ttl) {
