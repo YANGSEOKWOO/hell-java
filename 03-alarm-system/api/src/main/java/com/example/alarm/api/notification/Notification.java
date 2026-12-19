@@ -4,13 +4,11 @@ import java.time.LocalDateTime;
 
 public record Notification(
 		long id,
-		String idempotencyKey,
 		long userId,
 		String title,
 		String content,
 		NotificationStatus status,
-		LocalDateTime createdAt,
-		LocalDateTime queuedAt
+		LocalDateTime createdAt
 ) {
 
 	boolean hasSamePayload(CreateNotificationRequest request) {

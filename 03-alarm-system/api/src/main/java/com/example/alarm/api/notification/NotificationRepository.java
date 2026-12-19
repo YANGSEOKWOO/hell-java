@@ -2,6 +2,7 @@ package com.example.alarm.api.notification;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Repository;
 public class NotificationRepository {
 
 	private static final String SELECT_COLUMNS = """
-			SELECT id, idempotency_key, user_id, title, content, status, created_at, queued_at
+			SELECT id, user_id, title, content, status, created_at
 			FROM notification
 			""";
 
@@ -69,13 +70,11 @@ public class NotificationRepository {
 	private Notification mapRow(ResultSet rs, int rowNum) throws SQLException {
 		return new Notification(
 				rs.getLong("id"),
-				rs.getString("idempotency_key"),
 				rs.getLong("user_id"),
 				rs.getString("title"),
 				rs.getString("content"),
 				NotificationStatus.valueOf(rs.getString("status")),
-				rs.getObject("created_at", java.time.LocalDateTime.class),
-				rs.getObject("queued_at", java.time.LocalDateTime.class)
+				rs.getObject("created_at", LocalDateTime.class)
 		);
 	}
 }
