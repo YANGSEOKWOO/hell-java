@@ -10,7 +10,7 @@
 - 재발행: `@Scheduled(fixedDelay = 10_000)` 이 `queued_at IS NULL AND created_at <= NOW() - INTERVAL 30 SECOND` 를 100건까지 다시 발행합니다.
 - worker: `SmartLifecycle` 로 단일 폴링 스레드를 띄웁니다. 반복 본문 전체를 try/catch 로 감싸 1초 뒤 다시 시도하고, 종료 때는 진행 중인 폴링을 기다립니다(최대 25초).
 - 실행: Docker Compose(mysql, api, worker). AWS 키와 큐 URL 은 `.env` 로 받고, 큐 URL 이 비면 SQS 없이 실행합니다. api 는 healthcheck 로 `up --wait` 를 지원합니다.
-- 검증: 자동 테스트 없이 README 의 명령(curl, docker compose logs, mysql, aws cli)으로 확인합니다.
+- 검증: 입력 검증과 같은 키 동시 요청은 자동 테스트(`./gradlew :api:test`)로, 나머지는 README 의 명령(curl, docker compose logs, mysql, aws cli)으로 확인합니다.
 
 ## Phase 1: 기반
 
@@ -34,6 +34,11 @@
 - [x] T6: api 컨테이너, compose 통합, README (AC-14, AC-15) — verify: 새 볼륨에서 `up -d --build --wait`, README 명령 그대로 실행
 - [x] T7: SQS 없이 실행(큐 URL 이 비면 발행·폴링 생략), `.env` 하나로 키 통합, api healthcheck, README 를 검토자 기준으로 재작성 (AC-8, AC-13, AC-14) — verify: `.env` 없는 새 사본에서 SQS 없음·있음 두 경우 실행
 - [x] T8: 제목·내용 앞뒤 공백을 지우고 비교·저장 (AC-2) — verify: 앞뒤 공백만 다르면 200, 가운데 공백이 다르면 422
+- CHECKPOINT
+
+## Phase 5: 자동 테스트
+
+- [x] T9: 컨트롤러 입력 검증(`@WebMvcTest`), 같은 키 동시 요청(compose MySQL, 스레드 10개), UNIQUE 위반 뒤 재조회 분기(목) (AC-4, AC-5, AC-6) — verify: `./gradlew :api:test` 13건 통과, 5회 반복 실행
 - CHECKPOINT
 
 ## Risks

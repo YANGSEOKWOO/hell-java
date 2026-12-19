@@ -133,6 +133,24 @@ aws sqs get-queue-attributes --queue-url "<큐 URL>" \
   --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
 ```
 
+### 자동 테스트
+
+입력 검증과 같은 키 동시 요청은 자동 테스트로도 확인합니다. JDK 25 가 필요하고, 동시 요청 테스트가 compose 의 MySQL 을 쓰므로 MySQL 을 먼저 띄웁니다.
+
+```bash
+docker compose up -d --wait mysql
+./gradlew :api:test
+```
+
+| 테스트 | 확인하는 것 | MySQL 필요 |
+| --- | --- | --- |
+| `NotificationControllerTest` | 위 표의 입력 오류가 모두 `400` 이고 서비스까지 가지 않음. 헤더 100자, `title` 255자는 통과 | 아니요 |
+| `NotificationConcurrencyTest` | 같은 키로 스레드 10개가 동시에 등록하면 새로 등록은 1건, 나머지 9건은 기존 알림, 행 1개 | 예 |
+| `NotificationServiceTest` | INSERT 가 UNIQUE 위반으로 실패한 뒤 다시 조회해 같은 내용이면 기존 알림(200), 다르면 `422` | 아니요 |
+
+- 동시 요청 테스트는 매번 `race-<UUID>` 키로 행을 하나 남기고 지우지 않습니다.
+- api 컨테이너가 SQS 를 쓰는 상태로 떠 있으면, 이 행은 30초 뒤 재발행되어 worker 로그에 한 번 찍힙니다.
+
 ## API
 
 | 메서드 | 경로 | 요청 | 응답 |
