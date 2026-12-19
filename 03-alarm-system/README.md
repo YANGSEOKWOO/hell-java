@@ -24,7 +24,7 @@ client ──POST/GET──▶ api ──SendMessage──▶ Amazon SQS(Standar
 
 ### SQS 를 쓰려면
 
-저장소 관리자에게 큐 URL 과 임시 키(`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`)를 받습니다. 임시 키는 발급 후 **1시간** 동안만 유효합니다.
+양석우에게 큐 URL 과 임시 키(`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`)를 받습니다. 임시 키는 함께 전달된 `AWS_CREDENTIAL_EXPIRATION` 시각(최대 1시간 뒤)까지만 유효합니다.
 
 ## 실행
 
@@ -49,6 +49,8 @@ docker compose ps
 
 ## 확인하기
 
+모든 명령은 `03-alarm-system/` 에서 실행합니다.
+
 ### 1. 알림 등록 (SQS 없이도 됨)
 
 ```bash
@@ -59,10 +61,14 @@ curl -i -X POST localhost:8080/notifications \
 
 `HTTP/1.1 201` 과 `{"notification_id":1,"created_at":"...","status":"PENDING"}` 이 옵니다.
 
+1차에서는 worker 가 상태를 바꾸지 않으므로 `status` 는 worker 가 받은 뒤에도 계속 `PENDING` 입니다. 전달 여부는 2번의 worker 로그와 3번의 `queued_at` 으로 확인합니다.
+
 ### 2. worker 가 받았는지 (SQS 필요)
 
+다른 터미널에서 worker 로그를 띄워 두고 1번 요청을 보내면 바로 확인할 수 있습니다.
+
 ```bash
-docker compose logs worker | grep -E "SQS 폴링 시작|알림 메시지 수신"
+docker compose logs -f worker | grep --line-buffered -E "SQS 폴링|알림 메시지 수신"
 ```
 
 ```
@@ -70,7 +76,7 @@ SQS 폴링 시작 waitTimeSeconds=20 maxNumberOfMessages=10 visibilityTimeout=30
 알림 메시지 수신 messageId=... body={"notification_id":1}
 ```
 
-SQS 없이 실행했다면 대신 `SQS_QUEUE_URL 이 없어 SQS 폴링을 시작하지 않습니다` 가 찍힙니다.
+SQS 없이 실행했다면 대신 `SQS_QUEUE_URL 이 없어 SQS 폴링을 시작하지 않습니다` 가 찍힙니다. `SQS 폴링 실패` 가 1초마다 찍히면 키가 만료된 것입니다(아래 문제 해결 참고).
 
 ### 3. DB 에서 상태 보기
 
@@ -176,18 +182,19 @@ api 의 스케줄러가 10초마다 `queued_at` 이 비어 있고 만든 지 30�
 
 ## 저장소 관리자용: 임시 키 전달
 
-`sqs-local` 프로필(`aws login` 세션에서 `LocalSqsRole-swyang` 역할을 맡는 프로필)로 `.env` 내용을 만들어 검토자에게 전달합니다.
+`sqs-local` 프로필(`base` 프로필의 `aws login` 세션으로 `LocalSqsRole-swyang` 역할을 맡는 프로필)로 `.env` 내용을 만들어 검토자에게 전달합니다.
 
 ```bash
-aws login   # 로그인 세션이 끝났을 때만
+aws login --profile base   # 로그인 세션이 끝났을 때만. 그냥 aws login 은 default 프로필을 써서 실패합니다
 { printf 'AWS_REGION=ap-northeast-2\nSQS_QUEUE_URL=%s\n' \
     "$(aws sqs get-queue-url --profile sqs-local --queue-name alert-queue --query QueueUrl --output text)"
   aws configure export-credentials --profile sqs-local --format env-no-export
 } > .env
+grep AWS_CREDENTIAL_EXPIRATION .env   # 전달 전에 남은 시간을 확인합니다(UTC)
 ```
 
-- 키는 발급 후 1시간 동안 유효합니다. 만료 시각은 `AWS_CREDENTIAL_EXPIRATION` 줄에 있습니다.
-- 역할 세션이 아직 유효할 때 다시 실행하면 같은 키가 나옵니다.
+- 역할 키는 처음 발급된 뒤 1시간 동안 유효합니다. AWS CLI 는 이 키를 `~/.aws/cli/cache/` 에 두고, 만료 약 15분 전까지는 다시 실행해도 같은 키를 내줍니다. 그래서 방금 만든 `.env` 라도 남은 시간이 15분 정도일 수 있습니다.
+- 남은 시간이 짧으면 검토자에게 만료 시각을 함께 알리거나, 만료 15분 전 이후에 다시 실행해 새 키를 받습니다.
 - 역할 권한은 `alert-queue` 한 개에만 걸려 있습니다.
 
 ## 정리
