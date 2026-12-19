@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: alarm-api
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3307/alarm}
+    username: ${SPRING_DATASOURCE_USERNAME:alarm}
+    password: ${SPRING_DATASOURCE_PASSWORD:alarm}
+
+sqs:
+  queue-url: ${SQS_QUEUE_URL}

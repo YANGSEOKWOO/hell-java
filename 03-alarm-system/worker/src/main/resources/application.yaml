@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: alarm-worker
+
+sqs:
+  queue-url: ${SQS_QUEUE_URL}
