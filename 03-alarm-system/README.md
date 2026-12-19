@@ -12,7 +12,7 @@ client ──POST/GET──▶ api ──SendMessage──▶ Amazon SQS(Standar
 - 즉시성보다 신뢰성을 우선합니다. SQS 발행이 실패해도 등록은 성공(201)으로 끝나고, 10초마다 도는 스케줄러가 다시 발행합니다.
 - 이번 단계의 worker 는 메시지를 받아 `log.info` 로 남기고 지우는 것까지만 합니다.
 
-설계 배경은 [`docs/설계문서.md`](docs/설계문서.md) 에 있습니다.
+설계 배경은 [`docs/설계문서.md`](docs/설계문서.md), 결정과 가정·인수 조건은 [`docs/spec.md`](docs/spec.md), 구현 계획은 [`docs/plan.md`](docs/plan.md) 에 있습니다.
 
 ## 준비물
 
@@ -140,7 +140,7 @@ aws sqs get-queue-attributes --queue-url "<큐 URL>" \
 
 ### 등록 흐름
 
-1. `Idempotency-Key` 로 기존 알림을 찾습니다. 있으면 `user_id`, `title`, `content` 가 모두 같을 때 200, 하나라도 다르면 422 입니다.
+1. `Idempotency-Key` 로 기존 알림을 찾습니다. 있으면 `user_id`, `title`, `content` 가 모두 같을 때 200, 하나라도 다르면 422 입니다. `title`, `content` 는 앞뒤 공백을 지운 값으로 비교하고 저장합니다. 키는 대소문자를 구분하고 만료되지 않습니다.
 2. 없으면 `PENDING` 으로 저장합니다. 같은 키로 동시에 들어와 UNIQUE 제약에 걸리면 다시 조회해 1번처럼 판단합니다.
 3. 저장이 커밋된 뒤 SQS 에 `{"notification_id": id}` 를 넣고, 성공하면 `queued_at` 을 기록합니다.
 4. SQS 발행이 실패해도 201 을 돌려줍니다. 알림은 DB 에 남아 있고 `queued_at` 이 비어 있으므로 스케줄러가 다시 보냅니다.
@@ -148,6 +148,8 @@ aws sqs get-queue-attributes --queue-url "<큐 URL>" \
 ### 재발행
 
 api 의 스케줄러가 10초마다 `queued_at` 이 비어 있고 만든 지 30초가 지난 알림을 다시 발행합니다. 30초를 두는 이유는 방금 등록되어 정상 발행 중인 알림을 건드리지 않기 위해서입니다.
+
+그래서 worker 가 알림을 받기까지 정상일 때는 5초 이내, SQS 장애가 복구된 뒤에는 40초 이내(30초 + 10초)를 목표로 합니다.
 
 ### worker
 
