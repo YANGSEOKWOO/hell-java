@@ -108,7 +108,7 @@ Worker가 메시지를 수신하면 SQS에서 삭제되는게 아니라, 일정 
 
 
 ### 메시지 삭제 시점
-
+[1week.md](../03-alarm-system/docs/1week.md)
 1. 수신 직후 삭제
 - Receive Message -> DeleteMessage -> 처리완료
 2. 처리 완료 후 삭제
