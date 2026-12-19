@@ -6,6 +6,11 @@
 ### 내 생각
 큐에 담았다가 가져가는건 사실 그냥 프레임워크로 제공되는 queue를 사용해도 되는데 왜 굳이 SQS? Kafka, RabbitMQ같은걸 쓸까?
 
+### SQS
+기본적으로 Pull 방식
+- Consumer가 SQS에 요청해서 메시지를 가져오는 구조
+- ReceiveMessage 메시지 수신
+- DeleteMessage 메시지 삭제
 
 amazonSQS사이트 기준
 - 보안
@@ -83,3 +88,45 @@ amazonSQS사이트 기준
 애플리케이션 코드가 Amazon SQS 대기열에 접근해 메시지를 보내고, 받고, 지울 수 있게 해주는 AWS SDK 기반 클라이언트 객체 또는 라이브러리
 - SQS Queue: 메시지가 실제로 쌓이는 대기열 자체
 - Producer / Consumer: 메시지를 넣는 주체 / 꺼내 쓰는 주체
+
+
+
+### Visibility Timeout
+Worker가 메시지를 수신하면 SQS에서 삭제되는게 아니라, 일정 시간 동안 다른 Worker에게 보이지 않게 되는 것
+짧게 Timeout
+- 장점
+  - Worker가 장애 발생시, 빠르게 다른 Worker가 수신 가능
+    - 장애 복구 속도 빠름
+- 단점
+  - 처리 도중 중복 수신 가능
+길게 Timeout
+  - 장점
+    - 정상 작업 보호가 좋음
+  - 단점
+    - 장애 복구 속도가 느리다.
+=> 서비스의 수신 시간에 맞춰서 설정하는게 나아보임
+
+
+### 메시지 삭제 시점
+
+1. 수신 직후 삭제
+- Receive Message -> DeleteMessage -> 처리완료
+2. 처리 완료 후 삭제
+- Receive Message -> 처리 완료 -> Delete Message
+
+1번의 경우 작업 유실 가능성
+2번이 나아보임 ... 대신 오래걸리겠지만? 대신에 Batch Size를 늘리는 방법도
+
+### 한 번에 수신할 메시지 개수
+Receive Message 한 번의 호출로 최대 10개 메시지를 가져올 수 있다
+- 기본값 1개
+적을수록
+- 장점
+  - 작업분배가 더 세밀해진다 ..?
+- 단점
+  - API 호출, 비용 증가
+
+
+주의사항
+Visibility Timemout은 수신 시점부터 시작된다
+따라서 Batch Size는 Visibility Timeout과 함께 고려
