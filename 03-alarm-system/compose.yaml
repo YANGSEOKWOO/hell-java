@@ -18,5 +18,17 @@ services:
       timeout: 3s
       retries: 20
 
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    # 진행 중인 롱 폴링(최대 20초)이 끝날 때까지 종료를 기다립니다.
+    stop_grace_period: 25s
+    # 임시 키(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)만 이 파일로 넘깁니다.
+    env_file: .env.aws-temp
+    environment:
+      AWS_REGION: ${AWS_REGION}
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL}
+
 volumes:
   mysql-data:
