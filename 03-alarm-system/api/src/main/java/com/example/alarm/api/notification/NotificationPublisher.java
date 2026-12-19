@@ -26,6 +26,10 @@ public class NotificationPublisher {
 	 * 실패하면 queued_at 이 NULL 로 남아 재발행 스케줄러가 다시 보냅니다.
 	 */
 	public boolean publish(long notificationId) {
+		if (queueUrl.isBlank()) {
+			log.warn("SQS_QUEUE_URL 이 없어 발행하지 않습니다 notification_id={}", notificationId);
+			return false;
+		}
 		try {
 			sqsClient.sendMessage(builder -> builder
 					.queueUrl(queueUrl)

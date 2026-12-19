@@ -1,6 +1,9 @@
 spring:
   application:
     name: alarm-worker
+  main:
+    # 웹 서버가 없는 worker 를 SQS 폴링 여부와 상관없이 계속 띄워 둡니다.
+    keep-alive: true
 
 sqs:
-  queue-url: ${SQS_QUEUE_URL}
+  queue-url: ${SQS_QUEUE_URL:}

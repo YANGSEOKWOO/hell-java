@@ -7,4 +7,4 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD:alarm}
 
 sqs:
-  queue-url: ${SQS_QUEUE_URL}
+  queue-url: ${SQS_QUEUE_URL:}

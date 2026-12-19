@@ -1,133 +1,71 @@
 # 03-alarm-system
 
-알림 요청을 받아 Amazon SQS 에 넣고, worker 가 꺼내 로그를 남기는 알림 시스템의 1차 구현입니다.
-설계는 [`docs/설계문서.md`](docs/설계문서.md) 를 따릅니다.
+알림 요청을 받아 DB 에 저장하고 Amazon SQS 에 넣으면, worker 가 꺼내 로그를 남기는 알림 시스템의 1차 구현입니다.
 
 ```
-client -> api -> Amazon SQS(Standard) -> worker
-           |
-         MySQL
+client ──POST/GET──▶ api ──SendMessage──▶ Amazon SQS(Standard) ──ReceiveMessage──▶ worker ──▶ log.info
+                      │
+                    MySQL (알림 상태의 진실 원천)
 ```
 
-| 구성 | 역할 |
+- 같은 알림이 두 번 등록되지 않도록 `Idempotency-Key` 헤더로 멱등성을 보장합니다.
+- 즉시성보다 신뢰성을 우선합니다. SQS 발행이 실패해도 등록은 성공(201)으로 끝나고, 10초마다 도는 스케줄러가 다시 발행합니다.
+- 이번 단계의 worker 는 메시지를 받아 `log.info` 로 남기고 지우는 것까지만 합니다.
+
+설계 배경은 [`docs/설계문서.md`](docs/설계문서.md) 에 있습니다.
+
+## 준비물
+
+| 항목 | 설명 |
 | --- | --- |
-| `api/` | 알림 등록(POST)·조회(GET), 멱등성 보장, SQS 발행, 미발행 알림 재발행(10초 주기) |
-| `worker/` | 서버 시작 시 SQS 롱 폴링을 시작해 받은 메시지를 `log.info` 로 남기고 지웁니다 |
-| `db/schema.sql` | `notification` 테이블. mysql 컨테이너가 빈 볼륨으로 뜰 때 한 번 실행됩니다 |
-| `compose.yaml` | mysql, api, worker |
+| Docker (Compose 포함) | 이것만 있으면 실행됩니다. Java·Gradle 은 컨테이너 안에서 빌드하므로 설치하지 않아도 됩니다 |
+| 포트 | `127.0.0.1:8080`(api), `127.0.0.1:3307`(mysql) 이 비어 있어야 합니다 |
+| SQS (선택) | **SQS 는 저장소에 포함되어 있지 않습니다(LocalStack 도 쓰지 않습니다).** 큐 URL 과 AWS 키가 있으면 전체 흐름을, 없으면 api 까지만 확인할 수 있습니다 |
 
-기술 스택은 Java 25, Spring Boot 4.1.3, MySQL 8.4, Gradle, Docker Compose, AWS SDK for Java v2 입니다.
+### SQS 를 쓰려면
 
-## 사전 준비
+아래 두 가지 중 하나로 큐 URL 과 키를 준비합니다.
 
-- Java 25, Docker, aws cli
-- `aws login` 으로 연 `sqs-local` 프로필(리전 `ap-northeast-2`)
-
-## SQS 준비
-
-LocalStack 을 쓰지 않고 실제 AWS 의 SQS 를 씁니다. 아래 명령은 모두 `03-alarm-system/` 에서 실행합니다.
-
-### 사전 조건
-
-- aws cli 와 `aws login` 으로 연 `sqs-local` 프로필(리전 `ap-northeast-2`)이 필요합니다.
-- `sqs-local` 역할에는 `alert-queue` 에 대한 `sqs:SendMessage`, `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:GetQueueUrl`, `sqs:GetQueueAttributes` 권한이 있어야 합니다.
-
-```bash
-export AWS_PROFILE=sqs-local
-export AWS_REGION=ap-northeast-2
-```
-
-### 큐
-
-큐는 이미 만들어 둔 Standard 큐 `alert-queue` 를 씁니다. 속성은 `VisibilityTimeout` 30초, `ReceiveMessageWaitTimeSeconds` 20초입니다.
-
-큐를 새로 만들 권한이 있는 계정이라면 아래 명령으로 같은 큐를 만들 수 있습니다. `sqs-local` 역할에는 이 권한이 없습니다.
+1. **저장소 관리자에게 받기**: 관리자가 큐 URL 과 임시 키(`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`)를 전달합니다. 임시 키는 발급 후 **1시간** 동안만 유효합니다.
+2. **본인 AWS 계정 쓰기**: Standard 큐를 만들고, 그 큐에 아래 권한이 있는 키를 준비합니다.
 
 ```bash
 aws sqs create-queue --queue-name alert-queue \
   --attributes VisibilityTimeout=30,ReceiveMessageWaitTimeSeconds=20
 ```
 
-큐 URL 을 조회해 `.env` 를 만듭니다. `.env` 는 계정 ID 가 들어 있어 커밋하지 않습니다(`.env.example` 참고).
-
-```bash
-printf 'AWS_REGION=ap-northeast-2\nSQS_QUEUE_URL=%s\n' \
-  "$(aws sqs get-queue-url --queue-name alert-queue --query QueueUrl --output text)" > .env
-set -a && . ./.env && set +a
+```json
+{
+  "Effect": "Allow",
+  "Action": ["sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueUrl", "sqs:GetQueueAttributes"],
+  "Resource": "arn:aws:sqs:<리전>:<계정 ID>:alert-queue"
+}
 ```
-
-큐 속성을 확인합니다. `VisibilityTimeout` 이 `"30"`, `ReceiveMessageWaitTimeSeconds` 가 `"20"` 이어야 합니다.
-
-```bash
-aws sqs get-queue-attributes --queue-url "$SQS_QUEUE_URL" \
-  --attribute-names VisibilityTimeout ReceiveMessageWaitTimeSeconds
-```
-
-### 큐 단독 테스트
-
-worker 를 띄우기 전에 aws cli 만으로 보내기, 받기, 지우기를 확인합니다.
-
-```bash
-aws sqs send-message --queue-url "$SQS_QUEUE_URL" --message-body '{"notification_id":0}'
-aws sqs receive-message --queue-url "$SQS_QUEUE_URL" --wait-time-seconds 20 --max-number-of-messages 10
-aws sqs delete-message --queue-url "$SQS_QUEUE_URL" --receipt-handle "<위 결과의 ReceiptHandle>"
-```
-
-큐에 남은 메시지 수를 확인합니다. 지운 뒤에는 두 값이 모두 `"0"` 입니다.
-
-```bash
-aws sqs get-queue-attributes --queue-url "$SQS_QUEUE_URL" \
-  --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
-```
-
-### 임시 키 발급
-
-api 와 worker 는 `sqs-local` 역할의 임시 키만 받습니다. `~/.aws` 를 컨테이너에 마운트하지 않습니다.
-
-```bash
-aws configure export-credentials --profile sqs-local --format env-no-export > .env.aws-temp
-```
-
-- `.env.aws-temp` 에는 `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_CREDENTIAL_EXPIRATION` 이 들어갑니다.
-- 키는 발급 후 1시간 동안 유효합니다. 만료 시각은 `AWS_CREDENTIAL_EXPIRATION` 으로 확인합니다.
-- 다시 발급할 때도 덮어쓰기(`>`)를 씁니다. `>>` 로 덧붙이면 만료된 값이 남습니다.
-- `aws login` 세션이 끝났다는 오류가 나면 `aws login` 을 다시 실행한 뒤 발급합니다.
-- 이 파일은 루트 `.gitignore` 의 `.env.*` 와 `.dockerignore` 의 `.env*` 에 걸려 커밋되지 않고 이미지에도 들어가지 않습니다.
 
 ## 실행
 
-`.env` 와 `.env.aws-temp` 를 만든 뒤 세 컨테이너를 띄웁니다.
+`03-alarm-system/` 에서 `.env` 를 만들고 컨테이너를 띄웁니다.
 
 ```bash
+cp .env.example .env
+# SQS 를 쓰면 .env 의 SQS_QUEUE_URL 과 키 세 줄을 채웁니다. 쓰지 않으면 그대로 둡니다.
 docker compose up -d --build --wait
 docker compose ps
 ```
 
-`mysql` 은 `healthy`, `api` 와 `worker` 는 `running` 이어야 합니다.
+`mysql`, `api`, `worker` 세 컨테이너가 `running` 이고, `mysql` 과 `api` 가 `healthy` 이면 준비가 끝난 것입니다. `--wait` 는 api 가 요청을 받을 수 있을 때까지 기다립니다.
 
-- api 는 `127.0.0.1:8080`, mysql 은 `127.0.0.1:3307` 에 열립니다.
-- 컨테이너에는 `AWS_PROFILE` 을 넘기지 않습니다. 자격 증명은 `.env.aws-temp` 의 임시 키, 리전과 큐 URL 은 `.env` 의 값을 씁니다.
-- 테이블은 빈 볼륨으로 처음 뜰 때만 만들어집니다. 처음부터 다시 하려면 `docker compose down -v` 를 먼저 실행합니다.
+`.env` 는 커밋되지 않습니다(루트 `.gitignore`). 키는 이미지에 들어가지 않고 실행할 때 환경 변수로만 넘어갑니다.
 
-## 검증
+| `.env` 항목 | 설명 |
+| --- | --- |
+| `AWS_REGION` | 큐가 있는 리전. 기본값 `ap-northeast-2` |
+| `SQS_QUEUE_URL` | 비어 있으면 SQS 없이 실행합니다. api 는 발행하지 않고 worker 는 폴링하지 않습니다 |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | SQS 를 쓸 때의 키. 장기 키라면 `AWS_SESSION_TOKEN` 은 비워 둡니다 |
 
-아래 명령은 `03-alarm-system/` 에서 실행합니다. aws cli 명령에 쓰도록 `.env` 를 불러옵니다.
+## 확인하기
 
-```bash
-set -a && . ./.env && set +a
-export AWS_PROFILE=sqs-local
-```
-
-DB 는 아래 명령으로 봅니다. 이하 `SQL` 이라고 부릅니다.
-
-```bash
-docker compose exec mysql mysql -ualarm -palarm alarm \
-  -e "SELECT id, idempotency_key, status, created_at, queued_at FROM notification ORDER BY id"
-```
-
-시간은 UTC 로 저장되고 응답됩니다.
-
-### 1. 알림 등록: 201
+### 1. 알림 등록 (SQS 없이도 됨)
 
 ```bash
 curl -i -X POST localhost:8080/notifications \
@@ -135,49 +73,46 @@ curl -i -X POST localhost:8080/notifications \
   -d '{"user_id":1,"title":"결제 완료","content":"주문 1 결제가 완료되었습니다."}'
 ```
 
-- 응답은 `HTTP/1.1 201` 과 `{"notification_id":1,"created_at":"...","status":"PENDING"}` 입니다.
-- `SQL` 결과에서 이 행의 `queued_at` 이 채워져 있습니다. SQS 에 넣은 시각입니다.
-- `docker compose logs worker` 에 `알림 메시지 수신 messageId=... body={"notification_id":1}` 가 찍힙니다.
+`HTTP/1.1 201` 과 `{"notification_id":1,"created_at":"...","status":"PENDING"}` 이 옵니다.
 
-### 2. 같은 키, 같은 내용: 200
-
-1번 명령을 그대로 다시 보냅니다. `HTTP/1.1 200` 과 1번과 같은 `notification_id`, `created_at` 이 옵니다. 행은 늘지 않고 SQS 에도 다시 넣지 않습니다.
-
-### 3. 같은 키, 다른 내용: 422
+### 2. worker 가 받았는지 (SQS 필요)
 
 ```bash
-curl -i -X POST localhost:8080/notifications \
-  -H 'Content-Type: application/json' -H 'Idempotency-Key: order-1-paid' \
-  -d '{"user_id":1,"title":"결제 취소","content":"주문 1 결제가 완료되었습니다."}'
+docker compose logs worker | grep -E "SQS 폴링 시작|알림 메시지 수신"
 ```
 
-`HTTP/1.1 422` 가 오고 행은 늘지 않습니다.
+```
+SQS 폴링 시작 waitTimeSeconds=20 maxNumberOfMessages=10 visibilityTimeout=30
+알림 메시지 수신 messageId=... body={"notification_id":1}
+```
 
-### 4. 입력 검증: 400
+SQS 없이 실행했다면 대신 `SQS_QUEUE_URL 이 없어 SQS 폴링을 시작하지 않습니다` 가 찍힙니다.
 
-DB 제약에 걸려 500 이 날 입력을 400 으로 막습니다. 아래 명령은 모두 `400` 을 출력하고 행을 만들지 않습니다.
+### 3. DB 에서 상태 보기
 
 ```bash
-P=localhost:8080/notifications; J='Content-Type: application/json'; B='{"user_id":1,"title":"t","content":"c"}'
-curl -s -o /dev/null -w '%{http_code}\n' -X POST $P -H "$J" -d "$B"                                   # 헤더 없음
-curl -s -o /dev/null -w '%{http_code}\n' -X POST $P -H "$J" -H 'Idempotency-Key;' -d "$B"             # 빈 헤더
-curl -s -o /dev/null -w '%{http_code}\n' -X POST $P -H "$J" -H "Idempotency-Key: $(printf 'k%.0s' {1..101})" -d "$B"   # 101자
-curl -s -o /dev/null -w '%{http_code}\n' -X POST $P -H "$J" -H 'Idempotency-Key: v-4' -d '{"user_id":1,"content":"c"}' # title 없음
-curl -s -o /dev/null -w '%{http_code}\n' -X POST $P -H "$J" -H 'Idempotency-Key: v-5' \
-  -d "{\"user_id\":1,\"title\":\"$(printf 't%.0s' {1..256})\",\"content\":\"c\"}"                     # title 256자
-curl -s -o /dev/null -w '%{http_code}\n' $P/abc                                                     # 숫자가 아닌 id
+docker compose exec mysql mysql -ualarm -palarm alarm \
+  -e "SELECT id, idempotency_key, status, created_at, queued_at FROM notification ORDER BY id"
 ```
 
-`Idempotency-Key` 는 100자, `title` 은 255자까지 받습니다. 테이블 컬럼 길이와 같습니다.
+`queued_at` 은 api 가 SQS 에 넣은 시각입니다. SQS 없이 실행했다면 `NULL` 입니다. 시간은 UTC 입니다.
 
-### 5. 알림 조회: 200, 404
+### 나머지 시나리오
 
-```bash
-curl -i localhost:8080/notifications/1        # 200, notification_id·created_at·status
-curl -i localhost:8080/notifications/999999   # 404
-```
+`<1번 요청>` 은 위 1번 명령입니다.
 
-### 6. 같은 키 동시 요청
+| 시나리오 | 방법 | 기대 결과 | SQS 필요 |
+| --- | --- | --- | --- |
+| 같은 키, 같은 내용 | `<1번 요청>` 을 다시 보냅니다 | `200` 과 같은 `notification_id`. 행이 늘지 않고 SQS 에도 다시 넣지 않습니다 | 아니요 |
+| 같은 키, 다른 내용 | `<1번 요청>` 의 `title` 을 바꿔 보냅니다 | `422`, 행이 늘지 않습니다 | 아니요 |
+| 알림 조회 | `curl -i localhost:8080/notifications/1` | `200` 과 `notification_id`, `created_at`, `status` | 아니요 |
+| 없는 알림 조회 | `curl -i localhost:8080/notifications/999999` | `404` | 아니요 |
+| 입력 오류 | `Idempotency-Key` 헤더 없음·빈 값·101자 이상, `user_id`·`title`·`content` 없음, `title` 256자 이상, `GET /notifications/abc` | 모두 `400`, 행이 생기지 않습니다 | 아니요 |
+| 같은 키 동시 요청 | 아래 명령 | `201` 한 번, 나머지 `200`, 행 1개 | 아니요 |
+| SQS 발행 실패 후 재발행 | 아래 명령 | 등록은 `201`, 키를 넣고 다시 띄우면 40초 안에 worker 가 받습니다 | 예 |
+| 처리 후 삭제 | 마지막 수신 로그 40초 뒤 큐 조회 | `ApproximateNumberOfMessages`, `ApproximateNumberOfMessagesNotVisible` 모두 `"0"` | 예 |
+
+같은 키 동시 요청:
 
 ```bash
 for i in 1 2 3 4 5; do
@@ -185,94 +120,92 @@ for i in 1 2 3 4 5; do
     -H 'Content-Type: application/json' -H 'Idempotency-Key: race-1' \
     -d '{"user_id":2,"title":"t","content":"c"}' &
 done; wait
-docker compose exec mysql mysql -ualarm -palarm alarm \
-  -e "SELECT COUNT(*) FROM notification WHERE idempotency_key='race-1'"
 ```
 
-`201` 이 정확히 한 번, 나머지는 `200` 이고 행은 1개입니다. 먼저 조회했을 때 없어서 함께 INSERT 한 요청은 UNIQUE 위반 뒤 다시 조회해 200 을 돌려줍니다.
-
-### 7. SQS 발행 실패와 재발행
-
-DB 저장 뒤 SQS 발행이 실패해도 201 을 돌려주고, 10초마다 도는 스케줄러가 만든 지 30초가 지난 미발행 알림을 다시 보냅니다.
-
-없는 큐 URL 로 api 를 다시 띄우고 알림을 등록합니다.
+SQS 발행 실패 후 재발행은 SQS 없이 등록한 알림이 나중에 발행되는 것으로 확인합니다.
 
 ```bash
-SQS_QUEUE_URL=https://sqs.$AWS_REGION.amazonaws.com/000000000000/not-exist docker compose up -d api
-sleep 5   # 컨테이너가 뜬 뒤 Spring 이 요청을 받을 때까지 기다립니다
-curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8080/notifications \
-  -H 'Content-Type: application/json' -H 'Idempotency-Key: fail-1' \
-  -d '{"user_id":5,"title":"t","content":"c"}'
-```
-
-- `201` 이 옵니다.
-- `SQL` 에서 `fail-1` 의 `queued_at` 이 `NULL` 입니다.
-- `docker compose logs api` 에 `SQS 발행 실패 notification_id=<id>` WARN 이 남습니다.
-
-원래 `.env` 값으로 api 를 다시 띄우고 40초 기다립니다.
-
-```bash
-docker compose up -d api
+# 1) .env 의 SQS_QUEUE_URL 을 비우고 다시 띄운 뒤 알림을 등록합니다 -> 201, queued_at NULL
+docker compose up -d --wait
+curl -s -w '\n' -X POST localhost:8080/notifications -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: retry-1' -d '{"user_id":3,"title":"t","content":"c"}'
+# 2) .env 에 큐 URL 을 다시 넣고 띄웁니다. 40초 뒤 로그를 봅니다
+docker compose up -d --wait
 sleep 40
-docker compose logs api | grep 재발행
-docker compose logs worker | grep '알림 메시지 수신'
+docker compose logs api | grep "재발행 notification_id"
+docker compose logs worker | grep "알림 메시지 수신"
 ```
 
-- `fail-1` 의 `queued_at` 이 채워집니다.
-- api 로그에 `재발행 notification_id=<id>` 가 남습니다.
-- worker 로그에 `body={"notification_id":<id>}` 가 찍힙니다.
-
-30초 조건은 DB 에 직접 넣은 행으로 확인합니다. 키가 고정되어 있으므로 다시 할 때는 `docker compose down -v` 후 `docker compose up -d --build --wait` 부터 합니다.
+처리 후 삭제 확인(aws cli 가 있을 때):
 
 ```bash
-docker compose exec mysql mysql -ualarm -palarm alarm -e "INSERT INTO notification (idempotency_key, user_id, title, content, status, created_at, queued_at, started_at, completed_at) VALUES ('manual-old', 3, 't', 'c', 'PENDING', NOW() - INTERVAL 1 MINUTE, NULL, NULL, NULL)"
-docker compose exec mysql mysql -ualarm -palarm alarm -e "INSERT INTO notification (idempotency_key, user_id, title, content, status, created_at, queued_at, started_at, completed_at) VALUES ('manual-new', 3, 't', 'c', 'PENDING', NOW(), NULL, NULL, NULL)"
-```
-
-- 15초 뒤 `SQL`: `manual-old` 는 `queued_at` 이 채워지고, `manual-new` 는 아직 `NULL` 입니다.
-- 45초 뒤 `SQL`: `manual-new` 도 채워집니다.
-
-### 8. worker 수신과 삭제
-
-```bash
-docker compose logs worker | grep -E "SQS 폴링 시작|알림 메시지 수신"
-```
-
-- 시작 로그는 `SQS 폴링 시작 waitTimeSeconds=20 maxNumberOfMessages=10 visibilityTimeout=30` 입니다.
-- 수신 로그는 `알림 메시지 수신 messageId=... body={"notification_id":<id>}` 입니다.
-
-마지막 수신 로그에서 40초가 지난 뒤 큐를 봅니다.
-
-```bash
-aws sqs get-queue-attributes --queue-url "$SQS_QUEUE_URL" \
+aws sqs get-queue-attributes --queue-url "<큐 URL>" \
   --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
 ```
 
-두 값이 모두 `"0"` 이고, 같은 `messageId` 가 두 번 찍힌 수신 로그가 없어야 합니다. 처리 뒤 지우지 않았다면 30초 뒤 같은 메시지가 다시 들어옵니다.
+## API
 
-## 임시 키가 만료되었을 때
+| 메서드 | 경로 | 요청 | 응답 |
+| --- | --- | --- | --- |
+| `POST` | `/notifications` | 헤더 `Idempotency-Key`(1~100자), 본문 `{"user_id": 숫자, "title": 1~255자, "content": 문자열}` | `201` 새로 등록, `200` 같은 키·같은 내용(기존 알림), `422` 같은 키·다른 내용, `400` 입력 오류 |
+| `GET` | `/notifications/{notification_id}` | 없음 | `200` 있음, `404` 없음 |
 
-키가 만료되면 api 는 `SQS 발행 실패` WARN 을 남기고 알림을 미발행 상태로 둡니다(응답은 그대로 201). worker 는 `SQS 폴링 실패` 를 남기고 1초마다 다시 시도합니다.
+두 API 의 응답 본문은 `{"notification_id": 1, "created_at": "2026-12-20T03:00:00", "status": "PENDING"}` 입니다.
+
+## 동작 방식
+
+### 등록 흐름
+
+1. `Idempotency-Key` 로 기존 알림을 찾습니다. 있으면 `user_id`, `title`, `content` 가 모두 같을 때 200, 하나라도 다르면 422 입니다.
+2. 없으면 `PENDING` 으로 저장합니다. 같은 키로 동시에 들어와 UNIQUE 제약에 걸리면 다시 조회해 1번처럼 판단합니다.
+3. 저장이 커밋된 뒤 SQS 에 `{"notification_id": id}` 를 넣고, 성공하면 `queued_at` 을 기록합니다.
+4. SQS 발행이 실패해도 201 을 돌려줍니다. 알림은 DB 에 남아 있고 `queued_at` 이 비어 있으므로 스케줄러가 다시 보냅니다.
+
+### 재발행
+
+api 의 스케줄러가 10초마다 `queued_at` 이 비어 있고 만든 지 30초가 지난 알림을 다시 발행합니다. 30초를 두는 이유는 방금 등록되어 정상 발행 중인 알림을 건드리지 않기 위해서입니다.
+
+### worker
+
+- 시작하면 롱 폴링을 반복합니다. 한 번에 최대 10개를 20초까지 기다려 받습니다.
+- 받은 메시지는 30초 동안 다른 소비자에게 보이지 않습니다.
+- 메시지를 로그로 남긴 뒤 지웁니다. 지우기 전에 worker 가 죽으면 30초 뒤 다시 받습니다.
+- 종료 신호를 받으면 진행 중인 폴링이 끝날 때까지(최대 25초) 기다렸다가 내려갑니다.
+
+### 알려진 한계 (1차 범위)
+
+- **중복 메시지가 생길 수 있습니다.** 유실보다 중복을 택했기 때문입니다. 발행 직후 `queued_at` 을 기록하기 전에 api 가 죽거나, 재발행이 정상 발행과 겹치거나, Standard 큐가 같은 메시지를 두 번 전달할 수 있습니다. worker 의 중복 처리는 2차 범위입니다.
+- worker 는 알림 상태(`SENDING`, `DONE`, `FAIL`, `UNKNOWN`)를 바꾸지 않고 실제로 발송하지도 않습니다.
+- 재발행 스케줄러는 api 를 한 대만 띄운다고 가정합니다.
+- DLQ, 알림 수신 동의(옵트인), 재발행 조회용 인덱스는 없습니다.
+
+## 문제 해결
+
+| 증상 | 원인과 해결 |
+| --- | --- |
+| api 로그에 `SQS 발행 실패`, worker 로그에 `SQS 폴링 실패` | 키가 만료되었거나 잘못되었습니다. 새 키를 `.env` 에 넣고 `docker compose up -d --wait` 를 실행하면 컨테이너가 다시 만들어집니다. 그동안 등록된 알림은 재발행됩니다 |
+| `.env` 를 고쳤는데 반영되지 않음 | 셸에 같은 이름의 환경 변수(`AWS_ACCESS_KEY_ID` 등)가 있으면 `.env` 보다 먼저 쓰입니다. `env \| grep AWS_` 로 확인합니다 |
+| `port is already allocated` | 8080 또는 3307 을 다른 프로그램이 쓰고 있습니다 |
+| 테이블이 없음, 처음부터 다시 하고 싶음 | `docker compose down -v` 로 볼륨까지 지운 뒤 다시 띄웁니다. 테이블은 빈 볼륨으로 처음 뜰 때 만들어집니다 |
+
+## 저장소 관리자용: 임시 키 전달
+
+`sqs-local` 프로필(`aws login` 세션에서 `LocalSqsRole-swyang` 역할을 맡는 프로필)로 `.env` 내용을 만들어 검토자에게 전달합니다.
 
 ```bash
-aws login                      # 로그인 세션도 끝났을 때만
-aws configure export-credentials --profile sqs-local --format env-no-export > .env.aws-temp
-docker compose up -d
+aws login   # 로그인 세션이 끝났을 때만
+{ printf 'AWS_REGION=ap-northeast-2\nSQS_QUEUE_URL=%s\n' \
+    "$(aws sqs get-queue-url --profile sqs-local --queue-name alert-queue --query QueueUrl --output text)"
+  aws configure export-credentials --profile sqs-local --format env-no-export
+} > .env
 ```
 
-`docker compose up -d` 는 `.env.aws-temp` 내용이 바뀌었으면 api 와 worker 를 다시 만듭니다. 역할 세션이 아직 유효할 때 다시 받으면 같은 키가 나와 다시 만들지 않습니다. 다시 뜬 api 의 스케줄러가 그동안 쌓인 미발행 알림을 보냅니다.
-
-## 1차 범위 밖
-
-- worker 의 상태 전이(`SENDING`, `DONE`, `FAIL`, `UNKNOWN`)와 실제 발송
-- worker 의 `notification_id` 기반 중복 처리. 재발행, Standard 큐의 최소 1회 전달, 삭제 실패로 같은 메시지가 두 번 올 수 있습니다
-- api 를 여러 대 띄울 때 재발행 스케줄러의 중복 실행
-- DLQ, 옵트인, 재발행 조회용 인덱스
+- 키는 발급 후 1시간 동안 유효합니다. 만료 시각은 `AWS_CREDENTIAL_EXPIRATION` 줄에 있습니다.
+- 역할 세션이 아직 유효할 때 다시 실행하면 같은 키가 나옵니다.
+- 역할 권한은 `alert-queue` 한 개에만 걸려 있습니다.
 
 ## 정리
 
 ```bash
 docker compose down -v
 ```
-
-`alert-queue` 는 이 과제 전에 만들어 둔 큐이므로 지우지 않습니다. 직접 만든 큐를 지울 때만 `aws sqs delete-queue --queue-url "$SQS_QUEUE_URL"` 를 씁니다.

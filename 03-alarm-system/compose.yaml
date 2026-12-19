@@ -1,4 +1,14 @@
 # 계정 값(alarm/alarm, root)은 로컬 실행 전용입니다.
+
+# api, worker 가 같이 쓰는 SQS 설정입니다. 값은 .env 에서 읽습니다.
+# SQS_QUEUE_URL 이 비어 있으면 SQS 없이 실행합니다(api 는 발행하지 않고, worker 는 폴링하지 않습니다).
+x-aws-env: &aws-env
+  AWS_REGION: ${AWS_REGION:-ap-northeast-2}
+  SQS_QUEUE_URL: ${SQS_QUEUE_URL:-}
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+  AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+
 services:
   mysql:
     image: mysql:8.4
@@ -22,17 +32,20 @@ services:
     build:
       context: .
       dockerfile: api/Dockerfile
-    # 임시 키(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)만 이 파일로 넘깁니다.
-    env_file: .env.aws-temp
     environment:
-      AWS_REGION: ${AWS_REGION}
-      SQS_QUEUE_URL: ${SQS_QUEUE_URL}
+      <<: *aws-env
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/alarm
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
       mysql:
         condition: service_healthy
+    # 8080 포트가 열리면(Spring 기동 완료) healthy 가 되어 up --wait 가 여기까지 기다립니다.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 3s
+      timeout: 2s
+      retries: 40
 
   worker:
     build:
@@ -40,11 +53,7 @@ services:
       dockerfile: worker/Dockerfile
     # 진행 중인 롱 폴링(최대 20초)이 끝날 때까지 종료를 기다립니다.
     stop_grace_period: 25s
-    # 임시 키(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)만 이 파일로 넘깁니다.
-    env_file: .env.aws-temp
-    environment:
-      AWS_REGION: ${AWS_REGION}
-      SQS_QUEUE_URL: ${SQS_QUEUE_URL}
+    environment: *aws-env
 
 volumes:
   mysql-data:

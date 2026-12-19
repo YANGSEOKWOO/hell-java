@@ -34,6 +34,10 @@ public class NotificationPoller implements SmartLifecycle {
 
 	@Override
 	public void start() {
+		if (queueUrl.isBlank()) {
+			log.warn("SQS_QUEUE_URL 이 없어 SQS 폴링을 시작하지 않습니다");
+			return;
+		}
 		ReceiveMessageRequest request = ReceiveMessageRequest.builder()
 				.queueUrl(queueUrl)
 				.waitTimeSeconds(WAIT_TIME_SECONDS)
