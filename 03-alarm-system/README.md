@@ -24,23 +24,7 @@ client ──POST/GET──▶ api ──SendMessage──▶ Amazon SQS(Standar
 
 ### SQS 를 쓰려면
 
-아래 두 가지 중 하나로 큐 URL 과 키를 준비합니다.
-
-1. **저장소 관리자에게 받기**: 관리자가 큐 URL 과 임시 키(`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`)를 전달합니다. 임시 키는 발급 후 **1시간** 동안만 유효합니다.
-2. **본인 AWS 계정 쓰기**: Standard 큐를 만들고, 그 큐에 아래 권한이 있는 키를 준비합니다.
-
-```bash
-aws sqs create-queue --queue-name alert-queue \
-  --attributes VisibilityTimeout=30,ReceiveMessageWaitTimeSeconds=20
-```
-
-```json
-{
-  "Effect": "Allow",
-  "Action": ["sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueUrl", "sqs:GetQueueAttributes"],
-  "Resource": "arn:aws:sqs:<리전>:<계정 ID>:alert-queue"
-}
-```
+저장소 관리자에게 큐 URL 과 임시 키(`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`)를 받습니다. 임시 키는 발급 후 **1시간** 동안만 유효합니다.
 
 ## 실행
 
@@ -61,7 +45,7 @@ docker compose ps
 | --- | --- |
 | `AWS_REGION` | 큐가 있는 리전. 기본값 `ap-northeast-2` |
 | `SQS_QUEUE_URL` | 비어 있으면 SQS 없이 실행합니다. api 는 발행하지 않고 worker 는 폴링하지 않습니다 |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | SQS 를 쓸 때의 키. 장기 키라면 `AWS_SESSION_TOKEN` 은 비워 둡니다 |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | 관리자에게 받은 임시 키 |
 
 ## 확인하기
 
