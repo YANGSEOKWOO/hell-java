@@ -39,8 +39,6 @@ docker compose ps
 
 `mysql`, `api`, `worker` 세 컨테이너가 `running` 이고, `mysql` 과 `api` 가 `healthy` 이면 준비가 끝난 것입니다. `--wait` 는 api 가 요청을 받을 수 있을 때까지 기다립니다.
 
-`.env` 는 커밋되지 않습니다(루트 `.gitignore`). 키는 이미지에 들어가지 않고 실행할 때 환경 변수로만 넘어갑니다.
-
 | `.env` 항목 | 설명 |
 | --- | --- |
 | `AWS_REGION` | 큐가 있는 리전. 기본값 `ap-northeast-2` |
@@ -49,7 +47,7 @@ docker compose ps
 
 ## 확인하기
 
-모든 명령은 `03-alarm-system/` 에서 실행합니다.
+모든 명령은 `03-alarm-system/` 에서 실행
 
 ### 1. 알림 등록 (SQS 없이도 됨)
 
@@ -133,24 +131,6 @@ aws sqs get-queue-attributes --queue-url "<큐 URL>" \
   --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
 ```
 
-### 자동 테스트
-
-입력 검증과 같은 키 동시 요청은 자동 테스트로도 확인합니다. JDK 25 가 필요하고, 동시 요청 테스트가 compose 의 MySQL 을 쓰므로 MySQL 을 먼저 띄웁니다.
-
-```bash
-docker compose up -d --wait mysql
-./gradlew :api:test
-```
-
-| 테스트 | 확인하는 것 | MySQL 필요 |
-| --- | --- | --- |
-| `NotificationControllerTest` | 위 표의 입력 오류가 모두 `400` 이고 서비스까지 가지 않음. 헤더 100자, `title` 255자는 통과 | 아니요 |
-| `NotificationConcurrencyTest` | 같은 키로 스레드 10개가 동시에 등록하면 새로 등록은 1건, 나머지 9건은 기존 알림, 행 1개 | 예 |
-| `NotificationServiceTest` | INSERT 가 UNIQUE 위반으로 실패한 뒤 다시 조회해 같은 내용이면 기존 알림(200), 다르면 `422` | 아니요 |
-
-- 동시 요청 테스트는 매번 `race-<UUID>` 키로 행을 하나 남기고 지우지 않습니다.
-- api 컨테이너가 SQS 를 쓰는 상태로 떠 있으면, 이 행은 30초 뒤 재발행되어 worker 로그에 한 번 찍힙니다.
-
 ## API
 
 | 메서드 | 경로 | 요청 | 응답 |
@@ -171,9 +151,7 @@ docker compose up -d --wait mysql
 
 ### 재발행
 
-api 의 스케줄러가 10초마다 `queued_at` 이 비어 있고 만든 지 30초가 지난 알림을 다시 발행합니다. 30초를 두는 이유는 방금 등록되어 정상 발행 중인 알림을 건드리지 않기 위해서입니다.
-
-그래서 worker 가 알림을 받기까지 정상일 때는 5초 이내, SQS 장애가 복구된 뒤에는 40초 이내(30초 + 10초)를 목표로 합니다.
+api 의 스케줄러가 10초마다 `queued_at` 이 비어 있고 만든 지 30초가 지난 알림을 다시 발행합니다.
 
 ### worker
 
@@ -181,38 +159,6 @@ api 의 스케줄러가 10초마다 `queued_at` 이 비어 있고 만든 지 30�
 - 받은 메시지는 30초 동안 다른 소비자에게 보이지 않습니다.
 - 메시지를 로그로 남긴 뒤 지웁니다. 지우기 전에 worker 가 죽으면 30초 뒤 다시 받습니다.
 - 종료 신호를 받으면 진행 중인 폴링이 끝날 때까지(최대 25초) 기다렸다가 내려갑니다.
-
-### 알려진 한계 (1차 범위)
-
-- **중복 메시지가 생길 수 있습니다.** 유실보다 중복을 택했기 때문입니다. 발행 직후 `queued_at` 을 기록하기 전에 api 가 죽거나, 재발행이 정상 발행과 겹치거나, Standard 큐가 같은 메시지를 두 번 전달할 수 있습니다. worker 의 중복 처리는 2차 범위입니다.
-- worker 는 알림 상태(`SENDING`, `DONE`, `FAIL`, `UNKNOWN`)를 바꾸지 않고 실제로 발송하지도 않습니다.
-- 재발행 스케줄러는 api 를 한 대만 띄운다고 가정합니다.
-
-## 문제 해결
-
-| 증상 | 원인과 해결 |
-| --- | --- |
-| api 로그에 `SQS 발행 실패`, worker 로그에 `SQS 폴링 실패` | 키가 만료되었거나 잘못되었습니다. 새 키를 `.env` 에 넣고 `docker compose up -d --wait` 를 실행하면 컨테이너가 다시 만들어집니다. 그동안 등록된 알림은 재발행됩니다 |
-| `.env` 를 고쳤는데 반영되지 않음 | 셸에 같은 이름의 환경 변수(`AWS_ACCESS_KEY_ID` 등)가 있으면 `.env` 보다 먼저 쓰입니다. `env \| grep AWS_` 로 확인합니다 |
-| `port is already allocated` | 8080 또는 3307 을 다른 프로그램이 쓰고 있습니다 |
-| 테이블이 없음, 처음부터 다시 하고 싶음 | `docker compose down -v` 로 볼륨까지 지운 뒤 다시 띄웁니다. 테이블은 빈 볼륨으로 처음 뜰 때 만들어집니다 |
-
-## 저장소 관리자용: 임시 키 전달
-
-`sqs-local` 프로필(`base` 프로필의 `aws login` 세션으로 `LocalSqsRole-swyang` 역할을 맡는 프로필)로 `.env` 내용을 만들어 검토자에게 전달합니다.
-
-```bash
-aws login --profile base   # 로그인 세션이 끝났을 때만. 그냥 aws login 은 default 프로필을 써서 실패합니다
-{ printf 'AWS_REGION=ap-northeast-2\nSQS_QUEUE_URL=%s\n' \
-    "$(aws sqs get-queue-url --profile sqs-local --queue-name alert-queue --query QueueUrl --output text)"
-  aws configure export-credentials --profile sqs-local --format env-no-export
-} > .env
-grep AWS_CREDENTIAL_EXPIRATION .env   # 전달 전에 남은 시간을 확인합니다(UTC)
-```
-
-- 역할 키는 처음 발급된 뒤 1시간 동안 유효합니다. AWS CLI 는 이 키를 `~/.aws/cli/cache/` 에 두고, 만료 약 15분 전까지는 다시 실행해도 같은 키를 내줍니다. 그래서 방금 만든 `.env` 라도 남은 시간이 15분 정도일 수 있습니다.
-- 남은 시간이 짧으면 검토자에게 만료 시각을 함께 알리거나, 만료 15분 전 이후에 다시 실행해 새 키를 받습니다.
-- 역할 권한은 `alert-queue` 한 개에만 걸려 있습니다.
 
 ## 정리
 
