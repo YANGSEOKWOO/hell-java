@@ -9,6 +9,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import java.time.LocalDateTime;
 import java.util.stream.Stream;
+
+import com.example.alarm.api.application.NotificationService;
+import com.example.alarm.api.domain.NotificationStatus;
+import com.example.alarm.api.domain.Notification;
+import com.example.alarm.api.presentation.NotificationController;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -45,7 +50,9 @@ class NotificationControllerTest {
 				Arguments.of("title 없음", VALID_KEY, body("1", null, "\"c\"")),
 				Arguments.of("title 공백만", VALID_KEY, body("1", "\"   \"", "\"c\"")),
 				Arguments.of("title 256자", VALID_KEY, body("1", "\"" + "t".repeat(256) + "\"", "\"c\"")),
-				Arguments.of("content 없음", VALID_KEY, body("1", "\"t\"", null))
+				Arguments.of("content 없음", VALID_KEY, body("1", "\"t\"", null)),
+				Arguments.of("user_id가 0", VALID_KEY, body("0", "\"t\"", "\"c\"")),
+				Arguments.of("user_id가 음수", VALID_KEY, body("-1", "\"t\"", "\"c\""))
 		);
 	}
 
@@ -72,6 +79,12 @@ class NotificationControllerTest {
 	@Test
 	void 조회_id가_숫자가_아니면_400을_돌려준다() {
 		assertThat(mvc.get().uri("/notifications/abc")).hasStatus(HttpStatus.BAD_REQUEST);
+		verifyNoInteractions(notificationService);
+	}
+
+	@Test
+	void 조회_id가_0이면_400을_돌려준다() {
+		assertThat(mvc.get().uri("/notifications/0")).hasStatus(HttpStatus.BAD_REQUEST);
 		verifyNoInteractions(notificationService);
 	}
 

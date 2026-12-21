@@ -8,6 +8,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import com.example.alarm.api.application.NotificationService;
+import com.example.alarm.api.domain.NotificationContent;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,7 +41,7 @@ class NotificationConcurrencyTest {
 	@Test
 	void 같은_키로_동시에_요청하면_한_건만_등록된다() throws InterruptedException {
 		var key = "race-" + UUID.randomUUID();
-		var request = new CreateNotificationRequest(2L, "t", "c");
+		var content = new NotificationContent(2L, "t", "c");
 
 		var start = new CountDownLatch(1);
 		var done = new CountDownLatch(THREADS);
@@ -51,7 +54,7 @@ class NotificationConcurrencyTest {
 				executor.submit(() -> {
 					try {
 						start.await();
-						var result = notificationService.create(key, request);
+						var result = notificationService.create(key, content);
 						(result.created() ? created : existing).incrementAndGet();
 					} catch (Throwable e) {
 						errors.add(e);

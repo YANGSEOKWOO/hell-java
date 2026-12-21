@@ -1,4 +1,4 @@
-package com.example.alarm.api.config;
+package com.example.alarm.api.infra.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

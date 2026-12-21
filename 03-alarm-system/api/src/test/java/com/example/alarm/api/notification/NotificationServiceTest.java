@@ -10,6 +10,13 @@ import static org.mockito.Mockito.verify;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+
+import com.example.alarm.api.application.NotificationService;
+import com.example.alarm.api.domain.NotificationStatus;
+import com.example.alarm.api.domain.Notification;
+import com.example.alarm.api.domain.NotificationPublisher;
+import com.example.alarm.api.domain.NotificationRepository;
+import com.example.alarm.api.domain.NotificationContent;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -32,10 +39,10 @@ class NotificationServiceTest {
 
 	@Test
 	void 다른_요청이_먼저_넣었고_내용이_같으면_기존_알림을_돌려준다() {
-		var request = new CreateNotificationRequest(2L, "t", "c");
-		givenOtherRequestInsertedFirst(request);
+		var content = new NotificationContent(2L, "t", "c");
+		givenOtherRequestInsertedFirst(content);
 
-		var result = service.create(KEY, request);
+		var result = service.create(KEY, content);
 
 		assertThat(result.created()).isFalse();
 		assertThat(result.notification()).isEqualTo(inserted);
@@ -44,18 +51,18 @@ class NotificationServiceTest {
 
 	@Test
 	void 다른_요청이_먼저_넣었고_내용이_다르면_422를_던진다() {
-		var request = new CreateNotificationRequest(2L, "다른 제목", "c");
-		givenOtherRequestInsertedFirst(request);
+		var content = new NotificationContent(2L, "다른 제목", "c");
+		givenOtherRequestInsertedFirst(content);
 
-		assertThatThrownBy(() -> service.create(KEY, request))
+		assertThatThrownBy(() -> service.create(KEY, content))
 				.isInstanceOfSatisfying(ResponseStatusException.class,
 						e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT));
 		verify(publisher, never()).publish(anyLong());
 	}
 
 	// 처음 조회할 때는 없고, INSERT 는 UNIQUE 위반, 다시 조회하면 다른 요청이 넣은 행이 보입니다.
-	private void givenOtherRequestInsertedFirst(CreateNotificationRequest request) {
+	private void givenOtherRequestInsertedFirst(NotificationContent content) {
 		given(repository.findByIdempotencyKey(KEY)).willReturn(Optional.empty()).willReturn(Optional.of(inserted));
-		given(repository.insert(KEY, request)).willThrow(new DuplicateKeyException("uk_notification_idempotency_key"));
+		given(repository.insert(KEY, content)).willThrow(new DuplicateKeyException("uk_notification_idempotency_key"));
 	}
 }

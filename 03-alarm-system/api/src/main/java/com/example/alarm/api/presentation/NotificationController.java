@@ -1,7 +1,9 @@
-package com.example.alarm.api.notification;
+package com.example.alarm.api.presentation;
 
+import com.example.alarm.api.application.NotificationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,13 +28,13 @@ public class NotificationController {
 	public ResponseEntity<NotificationResponse> create(
 			@RequestHeader("Idempotency-Key") @NotBlank @Size(max = 100) String idempotencyKey,
 			@Valid @RequestBody CreateNotificationRequest request) {
-		var result = notificationService.create(idempotencyKey, request);
+		var result = notificationService.create(idempotencyKey, request.toNotificationContent());
 		var status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
 		return ResponseEntity.status(status).body(NotificationResponse.from(result.notification()));
 	}
 
 	@GetMapping("/{notificationId}")
-	public NotificationResponse get(@PathVariable long notificationId) {
+	public NotificationResponse get(@PathVariable @Positive long notificationId) {
 		return NotificationResponse.from(notificationService.get(notificationId));
 	}
 }

@@ -1,4 +1,4 @@
-package com.example.alarm.api.notification;
+package com.example.alarm.api.domain;
 
 // 1차에서는 PENDING 만 씁니다. 나머지는 2차에서 worker 가 씁니다.
 public enum NotificationStatus {

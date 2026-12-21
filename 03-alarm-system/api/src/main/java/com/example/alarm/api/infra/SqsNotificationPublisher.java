@@ -1,5 +1,7 @@
-package com.example.alarm.api.notification;
+package com.example.alarm.api.infra;
 
+import com.example.alarm.api.domain.NotificationPublisher;
+import com.example.alarm.api.domain.NotificationRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -8,13 +10,13 @@ import software.amazon.awssdk.services.sqs.SqsClient;
 
 @Slf4j
 @Component
-public class NotificationPublisher {
+public class SqsNotificationPublisher implements NotificationPublisher {
 
 	private final SqsClient sqsClient;
 	private final NotificationRepository notificationRepository;
 	private final String queueUrl;
 
-	public NotificationPublisher(SqsClient sqsClient, NotificationRepository notificationRepository,
+	public SqsNotificationPublisher(SqsClient sqsClient, NotificationRepository notificationRepository,
 			@Value("${sqs.queue-url}") String queueUrl) {
 		this.sqsClient = sqsClient;
 		this.notificationRepository = notificationRepository;
@@ -25,6 +27,7 @@ public class NotificationPublisher {
 	 * SQS 에 넣고 성공하면 queued_at 을 기록합니다.
 	 * 실패하면 queued_at 이 NULL 로 남아 재발행 스케줄러가 다시 보냅니다.
 	 */
+	@Override
 	public boolean publish(long notificationId) {
 		if (queueUrl.isBlank()) {
 			log.warn("SQS_QUEUE_URL 이 없어 발행하지 않습니다 notification_id={}", notificationId);
@@ -42,3 +45,4 @@ public class NotificationPublisher {
 		return true;
 	}
 }
+
