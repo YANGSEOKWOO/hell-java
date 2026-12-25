@@ -1,6 +1,10 @@
 spring:
   application:
     name: alarm-worker
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3307/alarm}
+    username: ${SPRING_DATASOURCE_USERNAME:alarm}
+    password: ${SPRING_DATASOURCE_PASSWORD:alarm}
   main:
     # 웹 서버가 없는 worker 를 SQS 폴링 여부와 상관없이 계속 띄워 둡니다.
     keep-alive: true

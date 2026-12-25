@@ -20,7 +20,8 @@ import org.springframework.stereotype.Component;
 public class RepublishScheduler {
 
 	private static final int BATCH_SIZE = 100;
-	private static final long RETRY_DELAY_SECONDS = 30;
+	private static final long INITIAL_RETRY_DELAY_SECONDS = 30;
+	private static final long MAX_RETRY_DELAY_SECONDS = 300;
 
 	private final NotificationDeliveryRepository notificationDeliveryRepository;
 	private final NotificationPublisherResolver notificationPublisherResolver;
@@ -46,10 +47,21 @@ public class RepublishScheduler {
 			} catch (NotificationPublishException e) {
 				log.warn("발송 작업 재발행 실패 delivery_id={}", delivery.id(), e);
 				notificationDeliveryRepository.scheduleRetry(delivery.id(),
-						LocalDateTime.now().plusSeconds(RETRY_DELAY_SECONDS));
+						LocalDateTime.now().plusSeconds(calculateRetryDelaySeconds(delivery.retryCount())));
 				continue;
 			}
 			notificationDeliveryRepository.markPublished(delivery.id(), LocalDateTime.now());
 		}
+	}
+
+	private long calculateRetryDelaySeconds(int retryCount) {
+		long delaySeconds = INITIAL_RETRY_DELAY_SECONDS;
+		for (int attempt = 0; attempt < retryCount && delaySeconds < MAX_RETRY_DELAY_SECONDS; attempt++) {
+			if (delaySeconds > MAX_RETRY_DELAY_SECONDS / 2) {
+				return MAX_RETRY_DELAY_SECONDS;
+			}
+			delaySeconds *= 2;
+		}
+		return delaySeconds;
 	}
 }

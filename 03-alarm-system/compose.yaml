@@ -53,7 +53,14 @@ services:
       dockerfile: worker/Dockerfile
     # 진행 중인 롱 폴링(최대 20초)이 끝날 때까지 종료를 기다립니다.
     stop_grace_period: 25s
-    environment: *aws-env
+    environment:
+      <<: *aws-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/alarm
+      SPRING_DATASOURCE_USERNAME: alarm
+      SPRING_DATASOURCE_PASSWORD: alarm
+    depends_on:
+      mysql:
+        condition: service_healthy
 
 volumes:
   mysql-data:

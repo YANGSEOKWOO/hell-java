@@ -22,13 +22,16 @@ public class NotificationPoller implements SmartLifecycle {
 	private static final long RETRY_DELAY_MILLIS = 1_000;
 
 	private final SqsClient sqsClient;
+	private final NotificationMessageHandler messageHandler;
 	private final String queueUrl;
 
 	private volatile boolean running;
 	private Thread thread;
 
-	public NotificationPoller(SqsClient sqsClient, @Value("${sqs.queue-url}") String queueUrl) {
+	public NotificationPoller(SqsClient sqsClient, NotificationMessageHandler messageHandler,
+			@Value("${sqs.queue-url}") String queueUrl) {
 		this.sqsClient = sqsClient;
+		this.messageHandler = messageHandler;
 		this.queueUrl = queueUrl;
 	}
 
@@ -56,7 +59,12 @@ public class NotificationPoller implements SmartLifecycle {
 		while (running) {
 			try {
 				for (Message message : sqsClient.receiveMessage(request).messages()) {
-					log.info("알림 메시지 수신 messageId={} body={}", message.messageId(), message.body());
+					try {
+						messageHandler.handle(message.body());
+					} catch (IllegalArgumentException e) {
+						log.warn("SQS 메시지 처리 실패 messageId={}", message.messageId(), e);
+						continue;
+					}
 					sqsClient.deleteMessage(builder -> builder
 							.queueUrl(queueUrl)
 							.receiptHandle(message.receiptHandle()));
