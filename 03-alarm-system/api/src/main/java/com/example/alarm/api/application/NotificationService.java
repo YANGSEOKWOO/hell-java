@@ -5,9 +5,11 @@ import java.util.List;
 
 import com.example.alarm.api.domain.Notification;
 import com.example.alarm.api.domain.NotificationContent;
+import com.example.alarm.api.domain.NotificationDelivery;
 import com.example.alarm.api.domain.NotificationDeliveryRepository;
 import com.example.alarm.api.domain.NotificationPublishException;
 import com.example.alarm.api.domain.NotificationRepository;
+import com.example.alarm.api.domain.NotificationStatus;
 import com.example.alarm.api.domain.NotificationType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +39,7 @@ public class NotificationService {
 	public CreateResult create(String idempotencyKey, NotificationContent content) {
 		var existing = notificationRepository.findByIdempotencyKey(idempotencyKey);
 		if (existing.isPresent()) {
-			return CreateResult.existing(existing.get(), content);
+			return existingResult(existing.get(), content);
 		}
 
 		long id;
@@ -47,7 +49,7 @@ public class NotificationService {
 		} catch (DuplicateKeyException e) {
 			// 같은 키로 동시에 들어온 다른 요청이 먼저 넣었습니다.
 			var inserted = notificationRepository.findByIdempotencyKey(idempotencyKey).orElseThrow();
-			return CreateResult.existing(inserted, content);
+			return existingResult(inserted, content);
 		}
 
 		var publisher = notificationPublisherResolver.resolve(publisherType);
@@ -60,7 +62,27 @@ public class NotificationService {
 			}
 			notificationDeliveryRepository.markPublished(delivery.id(), LocalDateTime.now());
 		}
-		return new CreateResult(notificationRepository.findById(id).orElseThrow(), true);
+		var notification = notificationRepository.findById(id).orElseThrow();
+		var deliveries = notificationDeliveryRepository.findByNotificationId(id);
+		return new CreateResult(notification, deliveries, CreateResult.ResultType.NEW);
+	}
+
+	private CreateResult existingResult(Notification notification, NotificationContent content) {
+		if (!notification.hasSamePayload(content)) {
+			throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+					"같은 Idempotency-Key 로 다른 내용의 요청이 들어왔습니다");
+		}
+
+		var deliveries = notificationDeliveryRepository.findByNotificationId(notification.id());
+		boolean completed = !deliveries.isEmpty() && deliveries.stream().allMatch(this::isFinalStatus);
+		CreateResult.ResultType resultType = completed
+				? CreateResult.ResultType.COMPLETED
+				: CreateResult.ResultType.PROCESSING;
+		return new CreateResult(notification, deliveries, resultType);
+	}
+
+	private boolean isFinalStatus(NotificationDelivery delivery) {
+		return delivery.status() == NotificationStatus.DONE || delivery.status() == NotificationStatus.FAIL;
 	}
 
 	public Notification get(long id) {
@@ -68,14 +90,15 @@ public class NotificationService {
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
-	public record CreateResult(Notification notification, boolean created) {
+	public List<NotificationDelivery> getDeliveries(long notificationId) {
+		return notificationDeliveryRepository.findByNotificationId(notificationId);
+	}
 
-		static CreateResult existing(Notification notification, NotificationContent content) {
-			if (!notification.hasSamePayload(content)) {
-				throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
-						"같은 Idempotency-Key 로 다른 내용의 요청이 들어왔습니다");
-			}
-			return new CreateResult(notification, false);
+	public record CreateResult(Notification notification, List<NotificationDelivery> deliveries,
+			ResultType resultType) {
+
+		public enum ResultType {
+			NEW, PROCESSING, COMPLETED
 		}
 	}
 }

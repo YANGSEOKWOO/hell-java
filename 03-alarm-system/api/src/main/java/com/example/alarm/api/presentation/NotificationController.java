@@ -23,18 +23,24 @@ public class NotificationController {
 
 	private final NotificationService notificationService;
 
-	// 새로 등록하면 201, 같은 키·같은 내용이면 200(기존 알림), 같은 키·다른 내용이면 422 입니다.
+	// 신규·처리 중 요청은 202, 이미 처리 완료된 중복 요청은 409 입니다.
 	@PostMapping
 	public ResponseEntity<NotificationResponse> create(
 			@RequestHeader("Idempotency-Key") @NotBlank @Size(max = 100) String idempotencyKey,
 			@Valid @RequestBody CreateNotificationRequest request) {
 		var result = notificationService.create(idempotencyKey, request.toNotificationContent());
-		var status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
-		return ResponseEntity.status(status).body(NotificationResponse.from(result.notification()));
+		var status = switch (result.resultType()) {
+			case NEW, PROCESSING -> HttpStatus.ACCEPTED;
+			case COMPLETED -> HttpStatus.CONFLICT;
+		};
+		var notification = result.notification();
+		return ResponseEntity.status(status).body(NotificationResponse.from(notification, result.deliveries()));
 	}
 
 	@GetMapping("/{notificationId}")
 	public NotificationResponse get(@PathVariable @Positive long notificationId) {
-		return NotificationResponse.from(notificationService.get(notificationId));
+		var notification = notificationService.get(notificationId);
+		var deliveries = notificationService.getDeliveries(notificationId);
+		return NotificationResponse.from(notification, deliveries);
 	}
 }

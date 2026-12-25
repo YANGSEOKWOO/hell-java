@@ -8,10 +8,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.stream.Stream;
 
 import com.example.alarm.api.application.NotificationService;
-import com.example.alarm.api.domain.NotificationStatus;
 import com.example.alarm.api.domain.Notification;
 import com.example.alarm.api.presentation.NotificationController;
 import org.junit.jupiter.api.Test;
@@ -69,11 +69,13 @@ class NotificationControllerTest {
 	void 헤더_100자와_title_255자는_통과한다() {
 		given(notificationService.create(anyString(), any())).willReturn(
 				new NotificationService.CreateResult(
-						new Notification(1L, 1L, "t", "c", NotificationStatus.PENDING, LocalDateTime.now()), true));
+						new Notification(1L, "key", null, 1L, "t", "c", LocalDateTime.now()),
+						List.of(),
+						NotificationService.CreateResult.ResultType.NEW));
 
 		var request = createRequest("k".repeat(100), body("1", "\"" + "t".repeat(255) + "\"", "\"c\""));
 
-		assertThat(mvc.perform(request)).hasStatus(HttpStatus.CREATED);
+		assertThat(mvc.perform(request)).hasStatus(HttpStatus.ACCEPTED);
 	}
 
 	@Test

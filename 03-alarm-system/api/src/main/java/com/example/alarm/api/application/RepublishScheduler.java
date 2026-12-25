@@ -1,29 +1,55 @@
 package com.example.alarm.api.application;
 
-import com.example.alarm.api.domain.NotificationPublisher;
-import com.example.alarm.api.domain.NotificationRepository;
+import java.time.LocalDateTime;
+
+import com.example.alarm.api.domain.NotificationDeliveryRepository;
+import com.example.alarm.api.domain.NotificationPublishException;
+import com.example.alarm.api.domain.PublishStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * DB 에는 저장했지만 외부 브로커에 넣지 못한 알림을 10초마다 다시 보냅니다.
- * 막 만든 알림은 정상 발행 중일 수 있어 30초가 지난 것만 고릅니다.
+ * 발송 작업 중 재시도 시각이 도래한 작업을 주기적으로 다시 발행합니다.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class RepublishScheduler {
 
-	private final NotificationRepository notificationRepository;
-	private final NotificationPublisher notificationPublisher;
+	private static final int BATCH_SIZE = 100;
+	private static final long RETRY_DELAY_SECONDS = 30;
+
+	private final NotificationDeliveryRepository notificationDeliveryRepository;
+	private final NotificationPublisherResolver notificationPublisherResolver;
+
+	@Value("${notification.publisher-type}")
+	private String publisherType;
 
 	@Scheduled(fixedDelay = 10_000)
 	public void republish() {
-		for (long id : notificationRepository.findUnqueuedIds()) {
-			log.info("재발행 notification_id={}", id);
-			notificationPublisher.publish(id);
+		var now = LocalDateTime.now();
+		var publisher = notificationPublisherResolver.resolve(publisherType);
+
+		for (var delivery : notificationDeliveryRepository.findExpiredForRetry(now, BATCH_SIZE)) {
+			int updated = notificationDeliveryRepository.markRetryExhausted(delivery.id(), PublishStatus.UNKNOWN);
+			if (updated > 0) {
+				log.warn("발송 재시도 기간 초과, 결과 불명 delivery_id={}", delivery.id());
+			}
+		}
+
+		for (var delivery : notificationDeliveryRepository.findDueForRetry(now, BATCH_SIZE)) {
+			try {
+				publisher.publish(delivery.id());
+			} catch (NotificationPublishException e) {
+				log.warn("발송 작업 재발행 실패 delivery_id={}", delivery.id(), e);
+				notificationDeliveryRepository.scheduleRetry(delivery.id(),
+						LocalDateTime.now().plusSeconds(RETRY_DELAY_SECONDS));
+				continue;
+			}
+			notificationDeliveryRepository.markPublished(delivery.id(), LocalDateTime.now());
 		}
 	}
 }

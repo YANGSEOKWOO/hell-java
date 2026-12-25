@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.example.alarm.api.application.NotificationService;
+import com.example.alarm.api.application.NotificationService.CreateResult.ResultType;
 import com.example.alarm.api.domain.NotificationContent;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,7 +56,7 @@ class NotificationConcurrencyTest {
 					try {
 						start.await();
 						var result = notificationService.create(key, content);
-						(result.created() ? created : existing).incrementAndGet();
+						(result.resultType() == ResultType.NEW ? created : existing).incrementAndGet();
 					} catch (Throwable e) {
 						errors.add(e);
 					} finally {
