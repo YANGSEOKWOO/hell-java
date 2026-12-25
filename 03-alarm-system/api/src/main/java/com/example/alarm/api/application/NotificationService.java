@@ -1,25 +1,38 @@
 package com.example.alarm.api.application;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 import com.example.alarm.api.domain.Notification;
 import com.example.alarm.api.domain.NotificationContent;
+import com.example.alarm.api.domain.NotificationDeliveryRepository;
+import com.example.alarm.api.domain.NotificationPublishException;
 import com.example.alarm.api.domain.NotificationRepository;
-import com.example.alarm.api.domain.NotificationPublisher;
+import com.example.alarm.api.domain.NotificationType;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 트랜잭션을 걸지 않고 SQL 마다 바로 커밋합니다.
- * INSERT 가 외부 브로커 발행 전에 커밋되어야 하고, UNIQUE 위반 뒤 재조회가 다른 요청이 넣은 행을 봐야 하기 때문입니다.
+	 * 등록 트랜잭션은 NotificationRegistrationService에 위임합니다.
+	 * 이 서비스에는 트랜잭션을 적용하지 않아 DB 등록 커밋 이후 SQS 발행을 진행합니다.
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class NotificationService {
 
 	private final NotificationRepository notificationRepository;
-	private final NotificationPublisher notificationPublisher;
+	private final NotificationDeliveryRepository notificationDeliveryRepository;
+	private final NotificationRegistrationService notificationRegistrationService;
+	private final NotificationPublisherResolver notificationPublisherResolver;
+
+	@Value("${notification.publisher-type}")
+	private String publisherType;
 
 	public CreateResult create(String idempotencyKey, NotificationContent content) {
 		var existing = notificationRepository.findByIdempotencyKey(idempotencyKey);
@@ -29,14 +42,24 @@ public class NotificationService {
 
 		long id;
 		try {
-			id = notificationRepository.insert(idempotencyKey, content);
+			id = notificationRegistrationService.register(idempotencyKey, content,
+					List.of(NotificationType.EMAIL, NotificationType.KAKAO));
 		} catch (DuplicateKeyException e) {
 			// 같은 키로 동시에 들어온 다른 요청이 먼저 넣었습니다.
 			var inserted = notificationRepository.findByIdempotencyKey(idempotencyKey).orElseThrow();
 			return CreateResult.existing(inserted, content);
 		}
 
-		notificationPublisher.publish(id);
+		var publisher = notificationPublisherResolver.resolve(publisherType);
+		for (var delivery : notificationDeliveryRepository.findByNotificationId(id)) {
+			try {
+				publisher.publish(delivery.id());
+			} catch (NotificationPublishException e) {
+				log.warn("발송 작업 발행 실패 delivery_id={}", delivery.id(), e);
+				continue;
+			}
+			notificationDeliveryRepository.markPublished(delivery.id(), LocalDateTime.now());
+		}
 		return new CreateResult(notificationRepository.findById(id).orElseThrow(), true);
 	}
 

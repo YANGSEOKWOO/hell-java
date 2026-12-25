@@ -1,7 +1,7 @@
 package com.example.alarm.api.infra;
 
 import com.example.alarm.api.domain.NotificationPublisher;
-import com.example.alarm.api.domain.NotificationRepository;
+import com.example.alarm.api.domain.NotificationPublishException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -13,36 +13,36 @@ import software.amazon.awssdk.services.sqs.SqsClient;
 public class SqsNotificationPublisher implements NotificationPublisher {
 
 	private final SqsClient sqsClient;
-	private final NotificationRepository notificationRepository;
 	private final String queueUrl;
 
-	public SqsNotificationPublisher(SqsClient sqsClient, NotificationRepository notificationRepository,
-			@Value("${sqs.queue-url}") String queueUrl) {
+	public SqsNotificationPublisher(SqsClient sqsClient, @Value("${sqs.queue-url}") String queueUrl) {
 		this.sqsClient = sqsClient;
-		this.notificationRepository = notificationRepository;
 		this.queueUrl = queueUrl;
 	}
 
+	@Override
+	public String getType() {
+		return "SQS";
+	}
+
 	/**
-	 * SQS 에 넣고 성공하면 queued_at 을 기록합니다.
-	 * 실패하면 queued_at 이 NULL 로 남아 재발행 스케줄러가 다시 보냅니다.
+	 * SQS에 발송 작업 ID를 전달합니다. 상태 변경은 호출자가 담당합니다.
 	 */
 	@Override
-	public boolean publish(long notificationId) {
+	public void publish(long deliveryId) throws NotificationPublishException {
 		if (queueUrl.isBlank()) {
-			log.warn("SQS_QUEUE_URL 이 없어 발행하지 않습니다 notification_id={}", notificationId);
-			return false;
+			String message = "SQS_QUEUE_URL 이 없어 발행하지 않습니다 delivery_id=" + deliveryId;
+			log.warn(message);
+			throw new NotificationPublishException(message);
 		}
 		try {
 			sqsClient.sendMessage(builder -> builder
 					.queueUrl(queueUrl)
-					.messageBody("{\"notification_id\":" + notificationId + "}"));
+					.messageBody("{\"delivery_id\":" + deliveryId + "}"));
 		} catch (SdkException e) {
-			log.warn("SQS 발행 실패 notification_id={}", notificationId, e);
-			return false;
+			log.warn("SQS 발행 실패 delivery_id={}", deliveryId, e);
+			throw new NotificationPublishException("SQS 발행 실패 delivery_id=" + deliveryId, e);
 		}
-		notificationRepository.markQueued(notificationId);
-		return true;
 	}
 }
 

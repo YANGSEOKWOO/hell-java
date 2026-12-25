@@ -4,10 +4,11 @@ import java.time.LocalDateTime;
 
 public record Notification(
 		long id,
+		String idempotencyKey,
+		LocalDateTime idempotencyExpiresAt,
 		long userId,
 		String title,
 		String content,
-		NotificationStatus status,
 		LocalDateTime createdAt
 ) {
 

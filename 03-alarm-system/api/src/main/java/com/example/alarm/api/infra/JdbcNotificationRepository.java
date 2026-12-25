@@ -3,13 +3,11 @@ package com.example.alarm.api.infra;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 
 import com.example.alarm.api.domain.Notification;
 import com.example.alarm.api.domain.NotificationContent;
 import com.example.alarm.api.domain.NotificationRepository;
-import com.example.alarm.api.domain.NotificationStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -21,7 +19,8 @@ import org.springframework.stereotype.Repository;
 public class JdbcNotificationRepository implements NotificationRepository {
 
 	private static final String SELECT_COLUMNS = """
-			SELECT id, user_id, title, content, status, created_at
+			SELECT id, idempotency_key, idempotency_expires_at,
+					user_id, title, content, created_at
 			FROM notification
 			""";
 
@@ -47,41 +46,41 @@ public class JdbcNotificationRepository implements NotificationRepository {
 	public long insert(String idempotencyKey, NotificationContent content) {
 		KeyHolder keyHolder = new GeneratedKeyHolder();
 		jdbcClient.sql("""
-						INSERT INTO notification (idempotency_key, user_id, title, content, status)
-						VALUES (?, ?, ?, ?, ?)
+						INSERT INTO notification (idempotency_key, user_id, title, content)
+						VALUES (?, ?, ?, ?)
 						""")
-				.params(idempotencyKey, content.userId(), content.title(), content.content(),
-						NotificationStatus.PENDING.name())
+				.params(idempotencyKey, content.userId(), content.title(), content.content())
 				.update(keyHolder);
 		return keyHolder.getKey().longValue();
 	}
 
 	@Override
-	public void markQueued(long id) {
-		jdbcClient.sql("UPDATE notification SET queued_at = NOW() WHERE id = ? AND queued_at IS NULL")
-				.param(id)
+	public void setIdempotencyExpiresAt(long notificationId, LocalDateTime expiresAt) {
+		jdbcClient.sql("UPDATE notification SET idempotency_expires_at = ? "
+					+ "WHERE id = ? AND idempotency_expires_at IS NULL")
+				.params(expiresAt, notificationId)
 				.update();
 	}
 
 	@Override
-	public List<Long> findUnqueuedIds() {
+	public int removeExpiredIdempotencyKeys() {
 		return jdbcClient.sql("""
-						SELECT id FROM notification
-						WHERE queued_at IS NULL AND created_at <= NOW() - INTERVAL 30 SECOND
-						ORDER BY id
-						LIMIT 100
-						""")
-				.query(Long.class)
-				.list();
+					UPDATE notification
+					SET idempotency_key = NULL
+					WHERE idempotency_key IS NOT NULL
+						AND idempotency_expires_at <= CURRENT_TIMESTAMP
+					""")
+				.update();
 	}
 
 	private Notification mapRow(ResultSet rs, int rowNum) throws SQLException {
 		return new Notification(
 				rs.getLong("id"),
+				rs.getString("idempotency_key"),
+				rs.getObject("idempotency_expires_at", LocalDateTime.class),
 				rs.getLong("user_id"),
 				rs.getString("title"),
 				rs.getString("content"),
-				NotificationStatus.valueOf(rs.getString("status")),
 				rs.getObject("created_at", LocalDateTime.class)
 		);
 	}
