@@ -49,3 +49,11 @@ CREATE TABLE notification_template (
 
     UNIQUE KEY uk_notification_template_type_channel (notification_type_id, notification_channel)
 );
+
+-- ShedLock 이 Scheduler 중복 실행을 막는 데 쓰는 테이블입니다.
+CREATE TABLE shedlock (
+    name       VARCHAR(64)  NOT NULL PRIMARY KEY,
+    lock_until TIMESTAMP(3) NOT NULL,
+    locked_at  TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    locked_by  VARCHAR(255) NOT NULL
+);

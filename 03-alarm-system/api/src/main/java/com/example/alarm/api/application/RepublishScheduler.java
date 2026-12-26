@@ -7,6 +7,7 @@ import com.example.alarm.api.domain.NotificationPublishException;
 import com.example.alarm.api.domain.PublishStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -29,7 +30,9 @@ public class RepublishScheduler {
 	@Value("${notification.publisher-type}")
 	private String publisherType;
 
+	// 서버가 여러 대여도 한 대만 실행
 	@Scheduled(fixedDelay = 10_000)
+	@SchedulerLock(name = "republish", lockAtMostFor = "10m")
 	public void republish() {
 		var now = LocalDateTime.now();
 		var publisher = notificationPublisherResolver.resolve(publisherType);
