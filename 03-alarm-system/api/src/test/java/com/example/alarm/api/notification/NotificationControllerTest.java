@@ -2,13 +2,13 @@ package com.example.alarm.api.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import com.example.alarm.api.application.NotificationService;
@@ -43,16 +43,16 @@ class NotificationControllerTest {
 
 	static Stream<Arguments> invalidRequests() {
 		return Stream.of(
-				Arguments.of("헤더 없음", null, body("1", "\"t\"", "\"c\"")),
-				Arguments.of("헤더 빈 값", "", body("1", "\"t\"", "\"c\"")),
-				Arguments.of("헤더 101자", "k".repeat(101), body("1", "\"t\"", "\"c\"")),
-				Arguments.of("user_id 없음", VALID_KEY, body(null, "\"t\"", "\"c\"")),
-				Arguments.of("title 없음", VALID_KEY, body("1", null, "\"c\"")),
-				Arguments.of("title 공백만", VALID_KEY, body("1", "\"   \"", "\"c\"")),
-				Arguments.of("title 256자", VALID_KEY, body("1", "\"" + "t".repeat(256) + "\"", "\"c\"")),
-				Arguments.of("content 없음", VALID_KEY, body("1", "\"t\"", null)),
-				Arguments.of("user_id가 0", VALID_KEY, body("0", "\"t\"", "\"c\"")),
-				Arguments.of("user_id가 음수", VALID_KEY, body("-1", "\"t\"", "\"c\""))
+				Arguments.of("헤더 없음", null, body("1", "\"PAYMENT_COMPLETED\"", "{}")),
+				Arguments.of("헤더 빈 값", "", body("1", "\"PAYMENT_COMPLETED\"", "{}")),
+				Arguments.of("헤더 101자", "k".repeat(101), body("1", "\"PAYMENT_COMPLETED\"", "{}")),
+				Arguments.of("userId 없음", VALID_KEY, body(null, "\"PAYMENT_COMPLETED\"", "{}")),
+				Arguments.of("notificationType 없음", VALID_KEY, body("1", null, "{}")),
+				Arguments.of("notificationType 공백만", VALID_KEY, body("1", "\"   \"", "{}")),
+				Arguments.of("notificationType 101자", VALID_KEY, body("1", "\"" + "T".repeat(101) + "\"", "{}")),
+				Arguments.of("variables 없음", VALID_KEY, body("1", "\"PAYMENT_COMPLETED\"", null)),
+				Arguments.of("userId가 0", VALID_KEY, body("0", "\"PAYMENT_COMPLETED\"", "{}")),
+				Arguments.of("userId가 음수", VALID_KEY, body("-1", "\"PAYMENT_COMPLETED\"", "{}"))
 		);
 	}
 
@@ -66,14 +66,14 @@ class NotificationControllerTest {
 	}
 
 	@Test
-	void 헤더_100자와_title_255자는_통과한다() {
-		given(notificationService.create(anyString(), any())).willReturn(
+	void 헤더_100자와_유형_코드_100자는_통과한다() {
+		given(notificationService.create(any())).willReturn(
 				new NotificationService.CreateResult(
-						new Notification(1L, "key", null, 1L, "t", "c", LocalDateTime.now()),
+						new Notification(1L, "key", null, 1L, 1L, Map.of(), LocalDateTime.now()),
 						List.of(),
 						NotificationService.CreateResult.ResultType.NEW));
 
-		var request = createRequest("k".repeat(100), body("1", "\"" + "t".repeat(255) + "\"", "\"c\""));
+		var request = createRequest("k".repeat(100), body("1", "\"" + "T".repeat(100) + "\"", "{}"));
 
 		assertThat(mvc.perform(request)).hasStatus(HttpStatus.ACCEPTED);
 	}
@@ -101,11 +101,11 @@ class NotificationControllerTest {
 	}
 
 	// null 인 필드는 JSON 에서 뺍니다. 값은 JSON 리터럴 그대로 받습니다.
-	private static String body(String userId, String title, String content) {
+	private static String body(String userId, String notificationType, String variables) {
 		var fields = new StringBuilder();
-		append(fields, "user_id", userId);
-		append(fields, "title", title);
-		append(fields, "content", content);
+		append(fields, "userId", userId);
+		append(fields, "notificationType", notificationType);
+		append(fields, "variables", variables);
 		return "{" + fields + "}";
 	}
 
