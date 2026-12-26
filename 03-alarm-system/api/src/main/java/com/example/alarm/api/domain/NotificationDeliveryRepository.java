@@ -11,7 +11,7 @@ public interface NotificationDeliveryRepository {
 
 	List<NotificationDelivery> findByNotificationId(long notificationId);
 
-	long insert(long notificationId, NotificationType notificationType);
+	long insert(long notificationId, NotificationChannel notificationChannel);
 
 	int markPublished(long id, LocalDateTime publishedAt);
 

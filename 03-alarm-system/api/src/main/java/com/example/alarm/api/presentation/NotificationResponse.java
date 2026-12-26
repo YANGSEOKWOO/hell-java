@@ -3,7 +3,7 @@ package com.example.alarm.api.presentation;
 import com.example.alarm.api.domain.Notification;
 import com.example.alarm.api.domain.NotificationDelivery;
 import com.example.alarm.api.domain.NotificationStatus;
-import com.example.alarm.api.domain.NotificationType;
+import com.example.alarm.api.domain.NotificationChannel;
 import com.example.alarm.api.domain.PublishStatus;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,13 +22,13 @@ public record NotificationResponse(
 
 	public record DeliveryResponse(
 			long deliveryId,
-			NotificationType notificationType,
+			NotificationChannel notificationChannel,
 			PublishStatus publishStatus,
 			NotificationStatus status
 	) {
 
 		private static DeliveryResponse from(NotificationDelivery delivery) {
-			return new DeliveryResponse(delivery.id(), delivery.notificationType(), delivery.publishStatus(),
+			return new DeliveryResponse(delivery.id(), delivery.notificationChannel(), delivery.publishStatus(),
 					delivery.status());
 		}
 	}

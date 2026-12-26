@@ -1,5 +1,6 @@
 package com.example.alarm.api.presentation;
 
+import com.example.alarm.api.application.CreateNotificationCommand;
 import com.example.alarm.api.application.NotificationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -28,7 +29,9 @@ public class NotificationController {
 	public ResponseEntity<NotificationResponse> create(
 			@RequestHeader("Idempotency-Key") @NotBlank @Size(max = 100) String idempotencyKey,
 			@Valid @RequestBody CreateNotificationRequest request) {
-		var result = notificationService.create(idempotencyKey, request.toNotificationContent());
+		var command = new CreateNotificationCommand(idempotencyKey, request.userId(),
+				request.notificationType(), request.variables());
+		var result = notificationService.create(command);
 		var status = switch (result.resultType()) {
 			case NEW, PROCESSING -> HttpStatus.ACCEPTED;
 			case COMPLETED -> HttpStatus.CONFLICT;

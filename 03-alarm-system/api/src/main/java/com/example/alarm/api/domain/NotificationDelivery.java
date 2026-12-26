@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 public record NotificationDelivery(
 		long id,
 		long notificationId,
-		NotificationType notificationType,
+		NotificationChannel notificationChannel,
 		PublishStatus publishStatus,
 		NotificationStatus status,
 		LocalDateTime createdAt,

@@ -3,6 +3,7 @@ package com.example.alarm.api.infra;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Optional;
 
 import com.example.alarm.api.domain.Notification;
@@ -13,6 +14,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 @Repository
 @RequiredArgsConstructor
@@ -20,11 +23,11 @@ public class JdbcNotificationRepository implements NotificationRepository {
 
 	private static final String SELECT_COLUMNS = """
 			SELECT id, idempotency_key, idempotency_expires_at,
-					user_id, title, content, created_at
+					user_id, notification_type_id, variables, created_at
 			FROM notification
 			""";
-
 	private final JdbcClient jdbcClient;
+	private final ObjectMapper objectMapper;
 
 	@Override
 	public Optional<Notification> findById(long id) {
@@ -45,11 +48,12 @@ public class JdbcNotificationRepository implements NotificationRepository {
 	@Override
 	public long insert(String idempotencyKey, NotificationContent content) {
 		KeyHolder keyHolder = new GeneratedKeyHolder();
+		String variablesJson = objectMapper.writeValueAsString(content.variables());
 		jdbcClient.sql("""
-						INSERT INTO notification (idempotency_key, user_id, title, content)
+						INSERT INTO notification (idempotency_key, user_id, notification_type_id, variables)
 						VALUES (?, ?, ?, ?)
 						""")
-				.params(idempotencyKey, content.userId(), content.title(), content.content())
+				.params(idempotencyKey, content.userId(), content.notificationTypeId(), variablesJson)
 				.update(keyHolder);
 		return keyHolder.getKey().longValue();
 	}
@@ -74,13 +78,18 @@ public class JdbcNotificationRepository implements NotificationRepository {
 	}
 
 	private Notification mapRow(ResultSet rs, int rowNum) throws SQLException {
+		Map<String, Object> variables = objectMapper.readValue(
+				rs.getString("variables"),
+				new TypeReference<Map<String, Object>>() {
+				}
+		);
 		return new Notification(
 				rs.getLong("id"),
 				rs.getString("idempotency_key"),
 				rs.getObject("idempotency_expires_at", LocalDateTime.class),
 				rs.getLong("user_id"),
-				rs.getString("title"),
-				rs.getString("content"),
+				rs.getLong("notification_type_id"),
+				variables,
 				rs.getObject("created_at", LocalDateTime.class)
 		);
 	}

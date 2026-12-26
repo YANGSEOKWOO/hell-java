@@ -1,8 +1,10 @@
 package com.example.alarm.api.domain;
 
+import java.util.Map;
+
 public record NotificationContent(
 		long userId,
-		String title,
-		String content
+		long notificationTypeId,
+		Map<String, Object> variables
 ) {
 }

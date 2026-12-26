@@ -1,20 +1,21 @@
 package com.example.alarm.api.domain;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 public record Notification(
 		long id,
 		String idempotencyKey,
 		LocalDateTime idempotencyExpiresAt,
 		long userId,
-		String title,
-		String content,
+		long notificationTypeId,
+		Map<String, Object> variables,
 		LocalDateTime createdAt
 ) {
 
 	public boolean hasSamePayload(NotificationContent notificationContent) {
 		return userId == notificationContent.userId()
-				&& title.equals(notificationContent.title())
-				&& content.equals(notificationContent.content());
+				&& notificationTypeId == notificationContent.notificationTypeId()
+				&& variables.equals(notificationContent.variables());
 	}
 }

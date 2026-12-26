@@ -5,7 +5,7 @@ import java.util.List;
 import com.example.alarm.api.domain.NotificationContent;
 import com.example.alarm.api.domain.NotificationDeliveryRepository;
 import com.example.alarm.api.domain.NotificationRepository;
-import com.example.alarm.api.domain.NotificationType;
+import com.example.alarm.api.domain.NotificationChannel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,10 +19,10 @@ public class NotificationRegistrationService {
 
 	@Transactional
 	public long register(String idempotencyKey, NotificationContent content,
-			List<NotificationType> notificationTypes) {
+			List<NotificationChannel> notificationChannels) {
 		long notificationId = notificationRepository.insert(idempotencyKey, content);
-		for (NotificationType notificationType : notificationTypes) {
-			notificationDeliveryRepository.insert(notificationId, notificationType);
+		for (NotificationChannel notificationChannel : notificationChannels) {
+			notificationDeliveryRepository.insert(notificationId, notificationChannel);
 		}
 		return notificationId;
 	}

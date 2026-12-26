@@ -9,7 +9,7 @@ import java.util.Optional;
 import com.example.alarm.api.domain.NotificationDelivery;
 import com.example.alarm.api.domain.NotificationDeliveryRepository;
 import com.example.alarm.api.domain.NotificationStatus;
-import com.example.alarm.api.domain.NotificationType;
+import com.example.alarm.api.domain.NotificationChannel;
 import com.example.alarm.api.domain.PublishStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,7 +22,7 @@ import org.springframework.stereotype.Repository;
 public class JdbcNotificationDeliveryRepository implements NotificationDeliveryRepository {
 
 	private static final String SELECT_COLUMNS = """
-			SELECT id, notification_id, notification_type, publish_status, status,
+			SELECT id, notification_id, notification_channel, publish_status, status,
 					created_at, published_at, started_at, completed_at, retry_count, next_retry_at
 			FROM notification_delivery
 			""";
@@ -46,15 +46,15 @@ public class JdbcNotificationDeliveryRepository implements NotificationDeliveryR
 	}
 
 	@Override
-	public long insert(long notificationId, NotificationType notificationType) {
+	public long insert(long notificationId, NotificationChannel notificationChannel) {
 		KeyHolder keyHolder = new GeneratedKeyHolder();
 		jdbcClient.sql("""
 						INSERT INTO notification_delivery (
-							notification_id, notification_type, publish_status, status, next_retry_at
+							notification_id, notification_channel, publish_status, status, next_retry_at
 						)
 						VALUES (?, ?, ?, ?, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 30 SECOND))
 						""")
-				.params(notificationId, notificationType.name(),
+				.params(notificationId, notificationChannel.name(),
 						PublishStatus.PENDING.name(), NotificationStatus.PENDING.name())
 				.update(keyHolder);
 		return keyHolder.getKey().longValue();
@@ -128,7 +128,7 @@ public class JdbcNotificationDeliveryRepository implements NotificationDeliveryR
 		return new NotificationDelivery(
 				rs.getLong("id"),
 				rs.getLong("notification_id"),
-				NotificationType.valueOf(rs.getString("notification_type")),
+				NotificationChannel.valueOf(rs.getString("notification_channel")),
 				PublishStatus.valueOf(rs.getString("publish_status")),
 				NotificationStatus.valueOf(rs.getString("status")),
 				rs.getObject("created_at", LocalDateTime.class),

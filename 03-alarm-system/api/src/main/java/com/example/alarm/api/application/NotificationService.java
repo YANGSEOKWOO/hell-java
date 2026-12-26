@@ -3,14 +3,7 @@ package com.example.alarm.api.application;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import com.example.alarm.api.domain.Notification;
-import com.example.alarm.api.domain.NotificationContent;
-import com.example.alarm.api.domain.NotificationDelivery;
-import com.example.alarm.api.domain.NotificationDeliveryRepository;
-import com.example.alarm.api.domain.NotificationPublishException;
-import com.example.alarm.api.domain.NotificationRepository;
-import com.example.alarm.api.domain.NotificationStatus;
-import com.example.alarm.api.domain.NotificationType;
+import com.example.alarm.api.domain.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Slf4j
 public class NotificationService {
 
+	private final NotificationTypeRepository notificationTypeRepository;
 	private final NotificationRepository notificationRepository;
 	private final NotificationDeliveryRepository notificationDeliveryRepository;
 	private final NotificationRegistrationService notificationRegistrationService;
@@ -36,19 +30,24 @@ public class NotificationService {
 	@Value("${notification.publisher-type}")
 	private String publisherType;
 
-	public CreateResult create(String idempotencyKey, NotificationContent content) {
-		var existing = notificationRepository.findByIdempotencyKey(idempotencyKey);
+	public CreateResult create(CreateNotificationCommand command) {
+		var notificationType = notificationTypeRepository.findByCode(command.notificationTypeCode())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+						"존재하지 않는 알림 유형입니다."));
+		var content = new NotificationContent(command.userId(), notificationType.id(), command.variables());
+
+		var existing = notificationRepository.findByIdempotencyKey(command.idempotencyKey());
 		if (existing.isPresent()) {
 			return existingResult(existing.get(), content);
 		}
 
 		long id;
 		try {
-			id = notificationRegistrationService.register(idempotencyKey, content,
-					List.of(NotificationType.EMAIL, NotificationType.KAKAO));
+			id = notificationRegistrationService.register(command.idempotencyKey(), content,
+					List.of(NotificationChannel.EMAIL, NotificationChannel.SLACK));
 		} catch (DuplicateKeyException e) {
 			// 같은 키로 동시에 들어온 다른 요청이 먼저 넣었습니다.
-			var inserted = notificationRepository.findByIdempotencyKey(idempotencyKey).orElseThrow();
+			var inserted = notificationRepository.findByIdempotencyKey(command.idempotencyKey()).orElseThrow();
 			return existingResult(inserted, content);
 		}
 
