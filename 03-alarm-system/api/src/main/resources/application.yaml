@@ -5,6 +5,10 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3307/alarm}
     username: ${SPRING_DATASOURCE_USERNAME:alarm}
     password: ${SPRING_DATASOURCE_PASSWORD:alarm}
+  mvc:
+    # 에러 이유를 응답의 detail 에 담습니다.
+    problemdetails:
+      enabled: true
 
 sqs:
   queue-url: ${SQS_QUEUE_URL:}
